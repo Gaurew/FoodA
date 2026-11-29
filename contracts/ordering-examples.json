@@ -23,7 +23,7 @@
         "cart_revision": 4,
         "quote_id": "quote_4",
         "currency": "INR",
-        "total_paise": 59800,
+        "total_rupees": "598.00",
         "lines": [
           {"line_id": "line_1", "item_id": "ramen_chicken", "quantity": 1, "modifier_ids": []},
           {"line_id": "line_2", "item_id": "ramen_chicken", "quantity": 1, "modifier_ids": ["mild"]}
@@ -34,7 +34,7 @@
       "method": "POST",
       "path": "/api/guest/orders",
       "request": {"cart_revision": 4, "quote_id": "quote_4", "idempotency_key": "demo-confirm-1"},
-      "response": {"order_id": "order_101", "status": "submitted", "currency": "INR", "total_paise": 59800}
+      "response": {"order_id": "order_101", "status": "submitted", "currency": "INR", "total_rupees": "598.00"}
     },
     "submit_changed_quote": {
       "status": 409,

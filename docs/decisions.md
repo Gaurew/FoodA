@@ -37,9 +37,17 @@
 | Q23 | Confirmed | Agree shared schemas, example payloads, and fixtures first. Split into independently testable packages, integrate at the first real order, then add discovery, feedback, and delivery. The developers will choose package ownership. |
 | Planning authorization | Confirmed | Prepare the agreed planning documents and PRDs. Application implementation awaits a later instruction. |
 
+## Implementation updates
+
+| ID | Status | Decision and rationale |
+| --- | --- | --- |
+| Q24 | Confirmed | Express menu prices, modifier prices, and totals in exact decimal rupees. Convert saved demo catalogs in place so existing data remains available. |
+| Q25 | Confirmed | Extend the hosted console to a language and speaker catalog for common Indian languages. Let the first meaningful turn set the language, and tune pauses, interruptions, pacing, and concise readbacks for restaurant conversation. English and Hinglish remain the first phone acceptance targets. |
+| Q26 | Confirmed | Add Rajasthani to the voice catalog. The opt-in console profile starts with Marwari replies and uses the provider's Hindi speech settings while native Rajasthani speech support is unavailable. |
+
 ## Deferred
 
-Accounts and remembered taste, multi-phone carts, payment and POS integrations, detailed preparation tracking, and standalone Hindi acceptance are outside the prototype slice. See [product scope](product.md#scope-boundaries).
+Accounts and remembered taste, multi-phone carts, payment and POS integrations, and detailed preparation tracking are outside the prototype slice. See [product scope](product.md#scope-boundaries).
 
 ## Open decisions
 

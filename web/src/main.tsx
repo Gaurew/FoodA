@@ -51,7 +51,7 @@ function App() {
               <li key={item.id}>
                 <div className="item-heading">
                   <h3>{item.name}</h3>
-                  <span>{formatPrice.format(item.price_paise / 100)}</span>
+                  <span>{formatPrice.format(Number(item.price_rupees))}</span>
                 </div>
                 <p>{item.description}</p>
                 <small>{item.available ? item.portion : 'Sold out'}</small>

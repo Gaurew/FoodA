@@ -2,11 +2,11 @@
 
 **Milestone and packages:** M2, C1 and C2  
 **Depends on:** PRD 01 fixtures for work to start, PRD 02 ordering operations for end-to-end acceptance  
-**Traceability:** [P02–P05, P08](../product.md#confirmed-prototype-requirements) · Q2, Q5, Q9, Q11, Q16, Q17, Q19, Q20, Q22 · [I01, I03, I04, I06–I08](../invariants.md)
+**Traceability:** [P02–P05, P08](../product.md#confirmed-prototype-requirements) · Q2, Q5, Q9, Q11, Q16, Q17, Q19, Q20, Q22, Q25 · [I01, I03, I04, I06–I08](../invariants.md)
 
 ## Objective and scope
 
-Help a diner express a craving, understand unfamiliar dishes, compare useful options, or order directly. Support a guest correcting what FoodA heard. Preserve one flow for English and Hinglish on a phone. Provide a working guided-text experience without credentials.
+Help a diner express a craving, understand unfamiliar dishes, compare useful options, or order directly. Support a guest correcting what FoodA heard. Follow the first meaningful turn's language from the [voice catalog](../../api/fooda/voice_languages.py). Qualify English and Hinglish first on a phone. Provide a working guided-text experience without credentials.
 
 ## Stages and interfaces
 

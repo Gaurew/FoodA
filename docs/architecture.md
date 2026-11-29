@@ -20,7 +20,7 @@ Host both browser views behind one origin. Docker Compose serves the app and API
 | --- | --- |
 | Restaurant and table | Stable identifiers and display names. One fictional restaurant and a few tables are enough. |
 | Table visit | Table ID, open or closed state, and timestamps. At most one open visit per table. Starting a visit issues a short-lived, unguessable claim token. Claim consumes it atomically and establishes guest access on that browser. |
-| Menu item | Stable ID, name and aliases, description, price in paise, availability, portion, structured taste and texture attributes, chef-approved specialty, ingredient and preparation evidence with explicit unknowns, supported priced or free modifiers, and optional synthetic photo. |
+| Menu item | Stable ID, name and aliases, description, price in rupees, availability, portion, structured taste and texture attributes, chef-approved specialty, ingredient and preparation evidence with explicit unknowns, supported priced or free modifiers, and optional synthetic photo. |
 | Cart | Stable cart ID, visit ID, revision, line IDs, item IDs, quantities, selected modifications, and applicable dietary constraints. Address lines by ID so two variants of a dish stay distinct. Open a fresh cart with a new ID after ordering. |
 | Order | Visit ID, reviewed cart and quote IDs, idempotency key, snapshots of line names, quantities, modifiers and prices, submitted and acknowledgment times. Acknowledgment records receipt by staff. |
 | Service request | Visit ID, staff or bill type, creation timestamp, and open or handled state for the staff queue. |
@@ -83,7 +83,7 @@ Success and a recoverable conflict:
   "order_id": "order_101",
   "status": "submitted",
   "currency": "INR",
-  "total_paise": 59800
+  "total_rupees": "598.00"
 }
 ```
 
@@ -95,7 +95,7 @@ Success and a recoverable conflict:
 }
 ```
 
-Order updates must include or point to the latest authoritative state. Replaying an accepted confirmation returns the stored order before validating a newer cart revision, after validating visit access. Reusing an idempotency key with a different request payload is a conflict. Distinct keys cannot produce two orders from the same reviewed cart. Verify current availability and prices, insert the order, and advance the cart in one transaction. Use a unique constraint on the submitted cart identity and enforce active visits at the write boundary. Express displayed menu prices as the final demo prices in INR. The bill omits simulated taxes, discounts, and charges beyond the stored prices and approved priced modifiers.
+Order updates must include or point to the latest authoritative state. Replaying an accepted confirmation returns the stored order before validating a newer cart revision, after validating visit access. Reusing an idempotency key with a different request payload is a conflict. Distinct keys cannot produce two orders from the same reviewed cart. Verify current availability and prices, insert the order, and advance the cart in one transaction. Use a unique constraint on the submitted cart identity and enforce active visits at the write boundary. Store and calculate money as exact decimal rupees and serialize amounts as decimal strings with up to two decimal places, such as `"299.00"`. The bill omits simulated taxes, discounts, and charges beyond the stored prices and approved priced modifiers.
 
 Additional example messages for the integration fixtures:
 
@@ -117,6 +117,8 @@ The feedback operation derives the item and source type from stored state. Staff
 4. Keep the tap-to-confirm path outside model tool access. A correction after a cart edit is a new explicit edit, using the current revision. Cart review reflects any resulting changes before submission.
 
 Use structured menu matching first. Filter by hard constraints and availability, then rank by current stated preference and relevant attributes. Use consented feedback as qualitative support. Offers to call staff are always available when the facts are incomplete. Use the [voice evaluation](evaluation.md#ai-and-voice-quality) to select the hosted provider. Record the exact framework, model identifiers, and configuration after comparison.
+
+The current console selects a language and speaker from the [voice catalog](../api/fooda/voice_languages.py) after the first meaningful turn. It uses a brief spoken readback, allows corrections to interrupt speech, and keeps its language across short follow-up turns. The console uses silence detection. The phone experience keeps explicit mic activation.
 
 ## Observability and operations
 

@@ -35,6 +35,8 @@ Compare a modular hosted pipeline with an integrated voice model on the same fix
 - Verify zero invented menu facts, unsupported modification promises, false acknowledgments, or manufactured evidence in the fixture run. Inspect tool arguments and actual persisted results. A relevant later recommendation must carry the correct feedback attribution.
 - Measure mic-stop-to-first-audio time, time to visible result, and failures on the same device and network. Report the median, slowest turn, and sample size. Choose the simpler passing integration by accuracy, recoverability, and observed latency. Do not select on a single fast run.
 - Record candidate framework and model IDs, configuration, device, network, language and noise conditions, raw scores as counts, and the selection rationale in the voice ADR. Use synthetic utterances and sanitized debugging output.
+- For each console language profile, check a meaningful opening and a short correction. Check that interruptions stop playback without switching languages, and test pronunciation with native speakers before claiming support in service. Treat synthesis, automatic language selection, and microphone usability as separate results.
+- Pause between a quantity and the name of a dish. Check that the console gives the diner time to finish. If speech ends after the quantity, check that it asks which dish. Say “one minute, I'm still thinking” and check that the console stays quiet. A clear request for a recommendation should still produce a grounded suggestion.
 
 ## Product usability and value
 

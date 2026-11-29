@@ -45,7 +45,7 @@ Priority **Core** is needed to demonstrate the differentiating flow or protect t
 | ID | Priority | Behavior and acceptance | Decisions |
 | --- | --- | --- | --- |
 | P01 | Core | Staff open a table visit and display a fresh QR. One guest phone claims it, keeps access on refresh, and sees the restaurant and table. A second phone sees no private visit data. Closing the visit expires its access. | Q3, Q4, Q8, Q14, Q21 |
-| P02 | Core | The digital captain welcomes the diner without a questionnaire. English and Hinglish voice turns explicitly start and end, show listening and the transcript, and support correction and typing. Reply aloud in configured voice mode and present decision-critical details visually. | Q2, Q4, Q5, Q9, Q11, Q17 |
+| P02 | Core | The digital captain welcomes the diner without a questionnaire and follows the language of the first meaningful turn. Phone voice turns explicitly start and end, show listening and the transcript, and support correction and typing. Reply aloud in configured voice mode and present decision-critical details visually. English and Hinglish are the first phone acceptance targets. | Q2, Q4, Q5, Q9, Q11, Q17, Q25 |
 | P03 | Core | A diner can describe a craving, ask about an unfamiliar dish, compare relevant dishes, or give differing preferences for a group. Explain why each suggestion fits from available evidence. Ask only when uncertainty affects the choice or action. Direct orders can skip discovery. | Q2, Q4, Q8, Q16, Q20 |
 | P04 | Core | A diner can add, remove, and change quantities or modifiers. Quantities, distinct variants, requests that need staff review, and totals appear in the cart. Strict dietary uncertainty blocks the affected item and offers staff help. | Q6, Q16, Q19 |
 | P05 | Core | A tap on the reviewed summary submits one order. Staff can see and acknowledge it. The diner sees the actual acknowledgment. Duplicate submissions and changes during review follow the [invariants](invariants.md). | Q6, Q10, Q19 |
@@ -59,4 +59,4 @@ Staff open a fictional café visit. Diner A scans the QR and asks for something 
 
 ## Scope boundaries
 
-Defer accounts, remembered taste, social recommendations, multi-phone carts, restaurant-managed tablets, payments, POS integration, diner-visible kitchen-stage tracking, real-time menu administration, and first-pass acceptance for standalone Hindi. Gallery-quality media, broad menu coverage, and live hosting can be cut while retaining the core acceptance criteria.
+Defer accounts, remembered taste, social recommendations, multi-phone carts, restaurant-managed tablets, payments, POS integration, diner-visible kitchen-stage tracking, and real-time menu administration. Gallery-quality media, broad menu coverage, and live hosting can be cut while retaining the core acceptance criteria.

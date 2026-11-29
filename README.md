@@ -34,10 +34,21 @@ Add `SARVAM_API_KEY` to a local `.env` in the repository root, using [.env.examp
 
 ```sh
 uv sync --locked --extra voice
-uv run --locked --extra voice --env-file ../.env python -m fooda.voice_smoke console
+uv run --locked --extra voice --env-file ../.env python -m fooda.voice_smoke console --text
 ```
 
-The local console uses the computer mic and speakers and one Sarvam key for STT, LLM, and TTS. It reads the fictional catalog and can discuss a draft order. Try “Do chicken ramen, ek mild” followed by “Actually, make that three.” Check the transcript and whether the spoken reply keeps exactly one mild. The console uses voice activity detection to end the local test turn. Phone tap-to-speak is a separate integration check. Use only synthetic utterances. See [LiveKit startup modes](https://docs.livekit.io/agents/server/startup-modes/) and the [voice evaluation plan](docs/evaluation.md#ai-and-voice-quality).
+The console starts with the microphone off. Press **Ctrl+T** to switch to audio mode, allow mic access if your operating system asks, and say one line at a time. A short pause ends the turn. Press **Ctrl+C** to exit.
+
+- **English:** “I'd like two chicken ramen. Make one of the two bowls mild.” Then “Actually, make that three.”
+- **Hinglish:** “Do chicken ramen chahiye. Dono mein se ek bowl mild rakhna.” Then “Actually, teen kar do.”
+
+Start a fresh console for each language. Check the displayed transcript and listen for three bowls total, two regular and one mild. This is a draft-order voice test using the fictional catalog. Phone tap-to-speak and order submission have their own checks.
+
+One `SARVAM_API_KEY` covers transcription, chat, and speech. With `FOODA_VOICE_LANGUAGE=auto`, the console uses the first meaningful turn to choose the reply language and keeps that choice for the session. A greeting like “hi” leaves the choice open. Set the variable to a catalog code such as `hinglish`, `mr-IN`, or `ta-IN` to test a particular language. In the [voice catalog](api/fooda/voice_languages.py), you can change the preferred speakers. A blank `FOODA_SARVAM_TTS_SPEAKER` uses that catalog, and an explicit speaker overrides it. Malayalam and Odia use a cross-language persona with their respective synthesis codes. [Sarvam voice catalog](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices)
+
+Use `FOODA_VOICE_PAUSE_SECONDS` to give a diner more time to finish, `FOODA_VOICE_INTERRUPT_SECONDS` to change how quickly a correction interrupts playback, and `FOODA_VOICE_PACE` to slow down or speed up speech. Restart the console after changing settings. Use synthetic utterances for this test. [LiveKit turn tuning](https://docs.livekit.io/agents/logic/turns/tuning/) · [FoodA evaluation plan](docs/evaluation.md#ai-and-voice-quality)
+
+To try the experimental Rajasthani profile, set `FOODA_VOICE_LANGUAGE=rajasthani` and restart the console. The assistant is prompted to reply in Marwari, and Saaras and Bulbul use their Hindi speech settings. Select this profile explicitly. Use the console's text mode if the transcript loses local words. [Sarvam transcription languages](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/how-to/specify-language-codes) · [Sarvam synthesis languages](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/how-to/set-the-language)
 
 | Document | Use it for |
 | --- | --- |
