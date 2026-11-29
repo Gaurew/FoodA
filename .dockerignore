@@ -1,0 +1,12 @@
+.git
+.agents
+.codex
+.aws
+**/.env
+**/.env.*
+**/.data
+**/.venv
+**/__pycache__
+**/node_modules
+**/dist
+**/console-recordings

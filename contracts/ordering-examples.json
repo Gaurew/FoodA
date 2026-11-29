@@ -1,0 +1,54 @@
+{
+  "status": "proposed",
+  "scenario": "A staff member opens a fictional visit, a guest orders two chicken ramen with one mild, and staff acknowledge it.",
+  "exchanges": {
+    "open_visit": {
+      "method": "POST",
+      "path": "/api/staff/visits",
+      "request": {"table_id": "table_1"},
+      "response": {"visit_id": "visit_a", "claim_url": "/join#demo-claim-a"}
+    },
+    "claim_visit": {
+      "method": "POST",
+      "path": "/api/guest/claim",
+      "request": {"token": "demo-claim-a"},
+      "response": {"visit_id": "visit_a", "table_label": "Table 1"}
+    },
+    "review_cart": {
+      "method": "POST",
+      "path": "/api/guest/cart/review",
+      "request": {"cart_revision": 4},
+      "response": {
+        "cart_id": "cart_a",
+        "cart_revision": 4,
+        "quote_id": "quote_4",
+        "currency": "INR",
+        "total_paise": 59800,
+        "lines": [
+          {"line_id": "line_1", "item_id": "ramen_chicken", "quantity": 1, "modifier_ids": []},
+          {"line_id": "line_2", "item_id": "ramen_chicken", "quantity": 1, "modifier_ids": ["mild"]}
+        ]
+      }
+    },
+    "submit_order": {
+      "method": "POST",
+      "path": "/api/guest/orders",
+      "request": {"cart_revision": 4, "quote_id": "quote_4", "idempotency_key": "demo-confirm-1"},
+      "response": {"order_id": "order_101", "status": "submitted", "currency": "INR", "total_paise": 59800}
+    },
+    "submit_changed_quote": {
+      "status": 409,
+      "response": {
+        "code": "QUOTE_CHANGED",
+        "message": "The cart changed. Review the updated items and total.",
+        "cart_revision": 5
+      }
+    },
+    "acknowledge_order": {
+      "method": "PATCH",
+      "path": "/api/staff/orders/order_101",
+      "request": {"status": "acknowledged"},
+      "response": {"order_id": "order_101", "status": "acknowledged", "acknowledged_at": "2026-11-29T12:15:00Z"}
+    }
+  }
+}
