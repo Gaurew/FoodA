@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
@@ -22,7 +23,7 @@ class Table(BaseModel):
 class MenuModifier(BaseModel):
     id: str
     label: str
-    price_paise: int = Field(ge=0)
+    price_rupees: Decimal = Field(ge=0, decimal_places=2)
 
 
 class MenuItem(BaseModel):
@@ -30,7 +31,7 @@ class MenuItem(BaseModel):
     name: str
     aliases: list[str]
     description: str
-    price_paise: int = Field(ge=0)
+    price_rupees: Decimal = Field(ge=0, decimal_places=2)
     available: bool
     portion: str
     attributes: list[str]

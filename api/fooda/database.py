@@ -1,11 +1,13 @@
 from contextlib import closing
+from decimal import Decimal
+import json
 from pathlib import Path
 import sqlite3
 
 from .catalog import DemoCatalog, load_fixture
 
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 
 def initialize_database(path: Path) -> None:
@@ -14,20 +16,38 @@ def initialize_database(path: Path) -> None:
     with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("BEGIN IMMEDIATE")
         (version,) = connection.execute("PRAGMA user_version").fetchone()
-        if version == SCHEMA_VERSION:
-            return
-        if version != 0:
+        if version == 1:
+            migrate_catalog_to_rupees(connection)
+        elif version == 0:
+            connection.execute(
+                "CREATE TABLE demo_catalog (singleton INTEGER PRIMARY KEY CHECK (singleton = 1),"
+                " payload TEXT NOT NULL)"
+            )
+            connection.execute(
+                "INSERT INTO demo_catalog (singleton, payload) VALUES (1, ?)",
+                (load_fixture().model_dump_json(),),
+            )
+        elif version != SCHEMA_VERSION:
             raise RuntimeError(f"Unsupported FoodA schema version: {version}")
 
-        connection.execute(
-            "CREATE TABLE demo_catalog (singleton INTEGER PRIMARY KEY CHECK (singleton = 1),"
-            " payload TEXT NOT NULL)"
-        )
-        connection.execute(
-            "INSERT INTO demo_catalog (singleton, payload) VALUES (1, ?)",
-            (load_fixture().model_dump_json(),),
-        )
-        connection.execute("PRAGMA user_version = 1")
+        if version != SCHEMA_VERSION:
+            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+
+def migrate_catalog_to_rupees(connection: sqlite3.Connection) -> None:
+    row = connection.execute("SELECT payload FROM demo_catalog WHERE singleton = 1").fetchone()
+    if row is None:
+        raise sqlite3.DatabaseError("The demo catalog is missing")
+
+    catalog = json.loads(row[0])
+    for item in catalog["items"]:
+        for priced in [item, *item["modifiers"]]:
+            priced["price_rupees"] = str(Decimal(priced.pop("price_paise")).scaleb(-2))
+
+    updated = DemoCatalog.model_validate(catalog)
+    connection.execute(
+        "UPDATE demo_catalog SET payload = ? WHERE singleton = 1", (updated.model_dump_json(),)
+    )
 
 
 def read_catalog(path: Path) -> DemoCatalog:

@@ -1,0 +1,69 @@
+"""FoodA's language and voice choices for the local ordering console."""
+
+from dataclasses import dataclass
+import re
+import unicodedata
+
+
+@dataclass(frozen=True)
+class VoiceProfile:
+    language: str
+    tts_language: str
+    speaker: str
+    script: str
+    cities: str
+    stt_language: str | None = None
+
+
+VOICE_CATALOG = {
+    "en-IN": VoiceProfile("Indian English", "en-IN", "simran_en_customer", "Latin", "Across India"),
+    "hi-IN": VoiceProfile("Hindi", "hi-IN", "shubh_hi_ecomm", "Devanagari", "Delhi, Jaipur, Lucknow"),
+    "hinglish": VoiceProfile(
+        "Hinglish", "hi-IN", "shubh_enhi_ads", "Devanagari and Latin", "Delhi, Mumbai", stt_language="unknown"
+    ),
+    "rajasthani": VoiceProfile(
+        "Rajasthani (Marwari)", "hi-IN", "shubh_hi_ecomm", "Devanagari", "Jodhpur, Pali, Barmer", stt_language="hi-IN"
+    ),
+    "mr-IN": VoiceProfile("Marathi", "mr-IN", "ishita_mr_conversational", "Devanagari", "Mumbai, Pune"),
+    "gu-IN": VoiceProfile("Gujarati", "gu-IN", "bhavik_gu_conversation", "Gujarati", "Ahmedabad, Surat"),
+    "pa-IN": VoiceProfile("Punjabi", "pa-IN", "anand_pa_customer", "Gurmukhi", "Amritsar, Ludhiana"),
+    "bn-IN": VoiceProfile("Bengali", "bn-IN", "roopa_bn_conversational", "Bengali", "Kolkata"),
+    "ta-IN": VoiceProfile("Tamil", "ta-IN", "gokul_ta_narration", "Tamil", "Chennai, Coimbatore"),
+    "te-IN": VoiceProfile("Telugu", "te-IN", "kavitha_te_conversation", "Telugu", "Hyderabad, Visakhapatnam"),
+    "kn-IN": VoiceProfile("Kannada", "kn-IN", "chaitra_kn_conversation", "Kannada", "Bengaluru, Mysuru"),
+    "ml-IN": VoiceProfile("Malayalam", "ml-IN", "shubh_enhi_ads", "Malayalam", "Kochi, Thiruvananthapuram"),
+    "od-IN": VoiceProfile("Odia", "od-IN", "shubh_enhi_ads", "Oriya", "Bhubaneswar, Cuttack"),
+}
+DEFAULT_LANGUAGE = "en-IN"
+SCRIPT_LANGUAGES = {
+    profile.script.upper(): code for code, profile in VOICE_CATALOG.items()
+    if profile.script not in {"Latin", "Devanagari", "Devanagari and Latin"}
+}
+LATIN_WORD = re.compile(r"[a-z]+", re.IGNORECASE)
+SHORT_OPENINGS = {"hi", "hello", "hey", "yes", "no", "ok", "okay"}
+
+
+def detect_opening_language(text: str, reported_language: str = "") -> str | None:
+    """Use the first meaningful turn. A greeting alone leaves the language open."""
+    normalized = text.strip()
+    letters = [char for char in normalized if char.isalpha()]
+    if not letters or normalized.casefold().strip("!?.") in SHORT_OPENINGS:
+        return None
+
+    reported = reported_language.casefold().split("-", 1)[0]
+    if reported == "or":
+        reported = "od"
+    scripts = {unicodedata.name(char, "").split(" ", 1)[0] for char in letters}
+    for script, code in SCRIPT_LANGUAGES.items():
+        if script in scripts:
+            return code
+    if "DEVANAGARI" in scripts:
+        if reported == "mr":
+            return "mr-IN"
+        return "hinglish" if LATIN_WORD.search(normalized) else "hi-IN"
+    if scripts == {"LATIN"}:
+        reported_code = f"{reported}-IN"
+        if reported_code in VOICE_CATALOG:
+            return reported_code
+        return DEFAULT_LANGUAGE if reported in {"", "en", "unknown"} else None
+    return None
