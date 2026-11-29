@@ -4,5 +4,6 @@ COPY web/package.json web/package-lock.json ./
 RUN npm ci
 COPY web/index.html web/tsconfig.json web/vite.config.ts ./
 COPY web/src ./src
+COPY web/public ./public
 COPY contracts/demo-catalog.json /app/contracts/demo-catalog.json
 CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]

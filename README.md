@@ -2,7 +2,7 @@
 
 FoodA is a planned voice-first dining prototype for independent restaurants and cafés in India. A guest scans a table QR, describes what they feel like eating, reviews the suggested dishes, and places an order that restaurant staff can acknowledge. With consent, dish feedback from that visit can help a later diner decide.
 
-The foundation is available locally. It serves a labeled demo menu from SQLite. See the [current milestone](docs/progress.md) for feature and verification status.
+The local stack serves the clickable diner and staff walkthrough with a labeled demo menu from SQLite. See the [current milestone](docs/progress.md) for feature and verification status.
 
 ## Start the local stack
 
@@ -12,7 +12,7 @@ With Docker and Docker Compose running, use the repository root:
 docker compose up --build
 ```
 
-Open [FoodA](http://localhost:5173). The same origin serves [API docs](http://localhost:5173/api/docs) and [health](http://localhost:5173/api/health). No API credentials are required. SQLite uses the Compose volume `fooda-data`. The first boot populates the [synthetic catalog](contracts/demo-catalog.json).
+Open [the Table 1 demo link](http://localhost:5173/?table=table_1) and use code `123456` to sign in as Simon Tennessee. The menu comes from the API. The visit, orders, staff actions, and reviews are simulated in browser memory and reset on reload. The same origin serves [API docs](http://localhost:5173/api/docs) and [health](http://localhost:5173/api/health). No API credentials are required. SQLite uses the Compose volume `fooda-data`. The first boot populates the [synthetic catalog](contracts/demo-catalog.json).
 
 ## Frontend development
 
@@ -24,9 +24,23 @@ npm ci
 npm run dev:mock -- --port 5174
 ```
 
-Open [the mock preview](http://localhost:5174). It reads the same catalog fixture as the API and works while the API is offline. Design the QR, cart, and staff states using the [proposed ordering exchanges](contracts/ordering-examples.json). The examples are fixtures for frontend work, and live ordering arrives in M1.
+Open [the Table 1 mock preview](http://localhost:5174/?table=table_1) and enter demo code `123456`. Try the chicken ramen craving or browse the menu. **Voice edit** opens a field for typing or device dictation. Enter “Make that two, one mild” to split the cart. Use **Profile → Switch to demo admin** in the same tab to update the order, handle table tasks, and send the bill. **Pay with staff** requests a server and lets the diner confirm after dispatch. **Simulate payment** waits for admin confirmation. Both paths open dish reviews.
+
+The walkthrough uses the synthetic catalog, illustrative dish photos, and in-memory state. QR entry, staff sign-in, voice, and bill settlement are simulated. Use the [proposed ordering exchanges](contracts/ordering-examples.json) for API integration.
 
 To run both services directly, use Python 3.12 and uv in one terminal (`cd api`, `uv sync --locked`, `uv run uvicorn fooda.main:app --reload`) and `cd web`, `npm ci`, `npm run dev` in another. Stop Compose before using port 5173 directly.
+
+## SMS sign-in integration
+
+The no-key demo uses Simon Tennessee and the displayed test code. The separate SMS UI can be enabled in the web process with `VITE_DINER_SIGN_IN=sms` once the backend endpoints are available. SMS mode hides the test code and demo admin switch. Provider credentials belong on the server.
+
+The frontend currently targets these proposed same-origin endpoints. Review them with the backend developer before implementing the contract:
+
+- `POST /api/diner/auth/request-code` with `phone` in international format and `table_id`. Return 204 when the provider accepts the send.
+- `POST /api/diner/auth/verify-code` with `phone`, `code`, and `table_id`. Return 204 and set a visit-scoped session cookie after provider verification.
+- `POST /api/diner/auth/sign-out`. Revoke the session and return 204.
+
+Before enabling SMS mode for real diners, the backend must validate the active visit separately from the table label, rate-limit sends and verification, use an HttpOnly session cookie with production security settings, and enforce that session on real diner operations. The current walkthrough stores visit actions in browser memory.
 
 ## Hosted voice smoke test
 

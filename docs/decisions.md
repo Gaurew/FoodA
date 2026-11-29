@@ -45,6 +45,10 @@
 | Q25 | Confirmed | Extend the hosted console to a language and speaker catalog for common Indian languages. Let the first meaningful turn set the language, and tune pauses, interruptions, pacing, and concise readbacks for restaurant conversation. English and Hinglish remain the first phone acceptance targets. |
 | Q26 | Confirmed | Add Rajasthani to the voice catalog. The opt-in console profile starts with Marwari replies and uses the provider's Hindi speech settings while native Rajasthani speech support is unavailable. |
 
+The frontend demo allows each submitted dish review to be anonymous or attributed to an explicitly entered public display name or nickname. The Share review action confirms the selected attribution. The persisted feedback contract is pending integration.
+
+The demo provides diner-only transcript history in profile settings for up to 10 text entries from the current visit. Entries come from text received by the UI during craving submission, saved cart edits, and review dictation or submission. The list is held in memory and clears on reload, when staff open a fresh visit, or when the diner clears it. The demo does not collect raw audio.
+
 ## Deferred
 
 Accounts and remembered taste, multi-phone carts, payment and POS integrations, and detailed preparation tracking are outside the prototype slice. See [product scope](product.md#scope-boundaries).
