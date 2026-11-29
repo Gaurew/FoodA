@@ -185,7 +185,7 @@
 .fooda-entry { max-width: 620px; margin-inline: auto; }
 .fooda-sign-in { display: grid; gap: 14px; justify-items: start; }
 .fooda-sign-in input { padding: 10px; border: 1px solid var(--line); border-radius: 10px; font: inherit; }
-.fooda-entry > a { display: inline-block; margin-top: 18px; color: inherit; }
+.fooda-entry-body > a { display: inline-block; margin-top: 18px; color: inherit; }
 .fooda-tracker {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center;
   gap: clamp(12px, 4vw, 30px); margin: 16px 0; padding: clamp(14px, 4vw, 28px);
@@ -245,7 +245,7 @@
   }
   .fooda-guest-shell, .fooda-screen { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   .fooda-screen { padding-bottom: 12px; }
-  .fooda-screen > section { flex: 1; }
+  .fooda-screen[data-screen="welcome"] > section { flex: 1; }
   .fooda-screen[data-screen="welcome"] .fooda-hero {
     grid-template-rows: minmax(180px, 1fr) auto;
   }
@@ -260,8 +260,23 @@
     background: var(--paper); border-top: 1px solid var(--line);
   }
   .fooda-demo .fooda-tabs button { padding-inline: 3px; border-color: transparent; font-size: .85rem; }
-  .fooda-screen :is(.fooda-cart, .fooda-orders) { display: flex; flex-direction: column; }
-  .fooda-screen :is(.fooda-checkout, .fooda-order-actions) { margin-top: auto; }
   .fooda-screen .fooda-checkout { position: static; }
   .fooda-demo > .fooda-entry { margin-bottom: max(16px, env(safe-area-inset-bottom)); }
+}
+
+.fooda-entry-photo { display: none; }
+@media (max-width: 680px) {
+  .fooda-demo > .fooda-entry { width: 100%; box-sizing: border-box; padding: 0; overflow: hidden; }
+  .fooda-entry-photo { display: block; width: 100%; height: clamp(110px, 23svh, 230px); object-fit: cover; }
+  .fooda-entry-body { padding: clamp(16px, 5vw, 24px); }
+  .fooda-entry-body h1 { font-size: clamp(1.75rem, 7vw, 2.25rem); line-height: 1.1; }
+  .fooda-sign-in { justify-items: stretch; }
+  .fooda-sign-in input { box-sizing: border-box; min-width: 0; width: 100%; min-height: 48px; font-size: 16px; }
+  .fooda-sign-in button { min-height: 48px; }
+  .fooda-orders > h1 { margin-bottom: 8px; font-size: clamp(1.7rem, 7vw, 2rem); }
+  .fooda-orders > .fooda-ticket { margin-top: 8px; }
+  .fooda-orders > .fooda-order-actions { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .fooda-order-actions .fooda-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
+  .fooda-order-actions button { padding: 8px 10px; line-height: 1.25; }
+  .fooda-order-actions .fooda-add-order { grid-column: 1 / -1; }
 }

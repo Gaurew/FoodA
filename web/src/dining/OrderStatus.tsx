@@ -11,6 +11,7 @@ interface OrderStatusProps {
   paid: boolean
   called: boolean
   requestedBill: boolean
+  canRequestBill: boolean
   staffSent: boolean
   billSent: boolean
   onPayment: () => void
@@ -22,7 +23,7 @@ interface OrderStatusProps {
 }
 
 export function OrderStatus({
-  orders, lineItems, now, reviewTargets, reviews, paid, called, requestedBill, bill,
+  orders, lineItems, now, reviewTargets, reviews, paid, called, requestedBill, canRequestBill, bill,
   onReview, onAddOrder, onCallStaff, onRequestBill, staffSent, billSent, onPayment,
 }: OrderStatusProps) {
   return <section className="fooda-panel fooda-orders">
@@ -38,9 +39,11 @@ export function OrderStatus({
   </article>)}
   <div className="fooda-order-actions">{paid ? <div className="fooda-row"><strong>Bill settled · {money(bill)}</strong><button onClick={onReview}>Leave a review</button></div>
     : <div className="fooda-controls">
-      {!billSent && <button onClick={onAddOrder}>Add another order</button>}
-      <button disabled={called} onClick={onCallStaff}>{called ? 'Staff requested' : staffSent ? 'Staff sent · Call again' : 'Call staff'}</button>
-      {billSent ? <button onClick={onPayment}>View bill and pay</button> : <button disabled={requestedBill} onClick={onRequestBill}>{requestedBill ? 'Bill requested · ' + money(bill) : 'Request bill'}</button>}
-    </div>}</div>
+      {!billSent && <button className="fooda-secondary fooda-add-order" onClick={onAddOrder}>Add another order</button>}
+      <button className="fooda-secondary" disabled={called} onClick={onCallStaff}>{called ? 'Staff requested' : staffSent ? 'Staff sent · Call again' : 'Call staff'}</button>
+      {billSent ? <button onClick={onPayment}>View bill and pay</button> : <button disabled={!canRequestBill || requestedBill} onClick={onRequestBill}>{requestedBill ? 'Bill requested · ' + money(bill) : 'Request bill'}</button>}
+    </div>}
+    {!paid && !billSent && !canRequestBill && <p>You can request the bill once all orders are served.</p>}
+  </div>
 </section>
 }

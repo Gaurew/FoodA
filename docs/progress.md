@@ -39,6 +39,8 @@
 
 - Updated the diner phone layout with a full-height welcome screen and bottom navigation. Verified welcome, craving, cart, and menu at 440 × 956 and the craving view at 320 px. The web build passed. Docker runtime remains unverified.
 
+- Disabled bill requests until every submitted order is served. Verified in the browser that a new order clears an outstanding bill request and staff see the next request only after it is served. Frontend build passed.
+
 ## Decisions that changed or closed
 
 - The founders authorized setup. Use the confirmed FastAPI and React stack in separate workspaces in one repository.

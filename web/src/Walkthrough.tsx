@@ -80,6 +80,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     return dish && qty > 0 ? [{ key, name: dish.name + (modifier ? ' · Mild' : ''), qty, price: Number(dish.price_rupees), note: lineNotes[key] }] : []
   })
   const total = (lines: typeof cart) => lineItems(lines).reduce((sum, line) => sum + line.qty * line.price, 0)
+  const allOrdersServed = orders.length > 0 && orders.every(order => order.stage === OrderStage.Served)
   const bill = orders.reduce((sum, order) => sum + total(order.lines), 0)
   const terms: string[] = (intent.toLowerCase() + ' ' + choices.join(' ').toLowerCase()).match(/[a-z]+/g) ?? []
   const matches = available.map(dish => ({
@@ -147,6 +148,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     if (!cartCount || !table || paid || billSent || needsStaff) return
     const at = Date.now()
     setNow(at)
+    requestBill(false)
     setOrders(previous => [...previous, { lines: cart, notes, stage: OrderStage.Sent, eta: '', placedAt: at, stageAt: at }])
     setCart({})
     setNotes({})
@@ -199,14 +201,20 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
       onClear={() => setTranscripts([])} onClose={() => setHistoryOpen(false)} />}
     <p className="fooda-context">{catalog.restaurant.name}{table && ' · ' + table}</p>
     {staff ? <StaffDesk signedIn={signedIn} table={table} firstTable={catalog.tables[0].label}
-      orders={orders} lineItems={lineItems} now={now} reviewTargets={ordered} reviews={visitReviews} called={called} requestedBill={requestedBill} paid={paid} bill={bill}
+      orders={orders} lineItems={lineItems} now={now} reviewTargets={ordered} reviews={visitReviews} called={called} requestedBill={allOrdersServed && requestedBill} paid={paid} bill={bill}
       onSignIn={() => signIn(true)} onOpenVisit={() => startVisit(catalog.tables[0].label)}
       onPreviewGuest={() => showStaff(false)} onUpdateOrder={updateOrder}
       billSent={billSent} payment={payment} onSendPaymentStaff={() => setPayment('staff-sent')}
       onHandleStaffCall={() => { callStaff(false); setStaffSent(true) }}
-      onSendBill={() => { setBillSent(true); go('payment') }}
+      onSendBill={() => {
+        if (!allOrdersServed || !requestedBill || billSent || paid) return
+        setBillSent(true)
+        go('payment')
+      }}
       onSettleBill={settleBill} /> : <>
       {!dinerSignedIn ? <section className="fooda-panel fooda-entry">
+        {heroDish && <img className="fooda-entry-photo" src={dishPhoto(heroDish)} alt="" />}
+        <div className="fooda-entry-body">
         <h1>Welcome to {catalog.restaurant.name}</h1>
         {!entryTable ? <p role="alert">This table link is unavailable. Ask staff for the table QR.</p>
           : usePhoneSignIn ? <PhoneSignIn tableId={entryTable.id} onSignIn={signInDiner} />
@@ -215,6 +223,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           event.preventDefault()
           showStaff(true)
         }}>Staff demo entrance</a>}
+        </div>
       </section> : <div className="fooda-guest-shell">
         {(!paid && !billSent || orders.length > 0) && <nav className="fooda-tabs" aria-label="Visit navigation">
           {!paid && !billSent && <>
@@ -255,10 +264,10 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           blocked={needsStaff} onQuantity={changeQuantity} onEdit={editLine}
           onRefine={() => go('craving')} onPlace={placeOrder} />}
         {screen === 'order' && <OrderStatus orders={orders} lineItems={lineItems} now={now} reviewTargets={ordered} reviews={visitReviews}
-          paid={paid} called={called} requestedBill={requestedBill} bill={bill}
+          paid={paid} called={called} canRequestBill={allOrdersServed} requestedBill={allOrdersServed && requestedBill} bill={bill}
           onReview={() => go('review')} onAddOrder={() => go('menu')}
           staffSent={staffSent} billSent={billSent} onPayment={() => go('payment')}
-          onCallStaff={() => { callStaff(true); setStaffSent(false) }} onRequestBill={() => requestBill(true)} />}
+          onCallStaff={() => { callStaff(true); setStaffSent(false) }} onRequestBill={() => { if (allOrdersServed && !billSent && !paid) requestBill(true) }} />}
         {screen === 'payment' && billSent && !paid && <PaymentPanel
           lines={orders.flatMap(order => lineItems(order.lines, order.notes))} total={bill}
           payment={payment} onCash={() => setPayment('staff-requested')}
