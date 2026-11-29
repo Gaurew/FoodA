@@ -40,14 +40,17 @@ SCRIPT_LANGUAGES = {
     if profile.script not in {"Latin", "Devanagari", "Devanagari and Latin"}
 }
 LATIN_WORD = re.compile(r"[a-z]+", re.IGNORECASE)
-SHORT_OPENINGS = {"hi", "hello", "hey", "yes", "no", "ok", "okay"}
+SHORT_OPENINGS = {
+    "hi", "hello", "hey", "yes", "no", "ok", "okay", "ram ram", "ram ram sa",
+    "हेलो", "नमस्ते", "नमस्कार", "राम राम", "राम राम सा",
+}
 
 
 def detect_opening_language(text: str, reported_language: str = "") -> str | None:
     """Use the first meaningful turn. A greeting alone leaves the language open."""
     normalized = text.strip()
     letters = [char for char in normalized if char.isalpha()]
-    if not letters or normalized.casefold().strip("!?.") in SHORT_OPENINGS:
+    if not letters or normalized.casefold().rstrip("!?.।").strip() in SHORT_OPENINGS:
         return None
 
     reported = reported_language.casefold().split("-", 1)[0]

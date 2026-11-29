@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ValidationError
 
-from .catalog import DemoCatalog, PROJECT_ROOT
+from .catalog import CatalogName, DemoCatalog, PROJECT_ROOT, load_fixture
 from .database import initialize_database, read_catalog
 
 
@@ -34,12 +34,14 @@ def create_app(database_path: Path | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
 
-    @app.get("/api/demo/catalog", tags=["Demo"])
-    def demo_catalog() -> DemoCatalog:
+    @app.get("/api/demo/catalog", tags=["Demo"], response_model_exclude_unset=True)
+    def demo_catalog(catalog: CatalogName = "demo") -> DemoCatalog:
         try:
+            if catalog == "izipizi":
+                return load_fixture(catalog)
             return read_catalog(path)
-        except (sqlite3.DatabaseError, ValidationError) as error:
-            raise HTTPException(status_code=503, detail="The demo catalog is unavailable") from error
+        except (OSError, sqlite3.DatabaseError, ValidationError) as error:
+            raise HTTPException(status_code=503, detail="The requested catalog is unavailable") from error
 
     @app.get("/api/health", tags=["System"])
     def health() -> Health:

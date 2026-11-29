@@ -44,6 +44,12 @@
 | Q24 | Confirmed | Express menu prices, modifier prices, and totals in exact decimal rupees. Convert saved demo catalogs in place so existing data remains available. |
 | Q25 | Confirmed | Extend the hosted console to a language and speaker catalog for common Indian languages. Let the first meaningful turn set the language, and tune pauses, interruptions, pacing, and concise readbacks for restaurant conversation. English and Hinglish remain the first phone acceptance targets. |
 | Q26 | Confirmed | Add Rajasthani to the voice catalog. The opt-in console profile starts with Marwari replies and uses the provider's Hindi speech settings while native Rajasthani speech support is unavailable. |
+| Q27 | Confirmed | Keep one speaker per console session. Auto mode selects its speaker before the first spoken reply. A pinned profile can greet aloud with its configured speaker. |
+| Q28 | Confirmed | Add the published Izipizi Street menu as a selectable, read-only snapshot. Show unlisted prices and unknown stock as such. Use the synthetic catalog for prototype ordering and acceptance tests. |
+| Q29 | Confirmed | Return local microphone tests to the Ctrl+T console after the Saaras Realtime trial produced captions before speech. The C1 phone comparison remains pending. |
+| Q30 | Confirmed | Give the Ctrl+T console a read-only menu search tool backed by the selected catalog. Match exact names, Hindi-script names, and likely typos in Python. Defer Qdrant. |
+| Q31 | Confirmed | Let diners browse without purchase prompts and move toward an order only on explicit selection. Use relevant, consented dish feedback in recommendations and use verified counts with their original meaning. |
+| Q32 | Confirmed | Keep spoken prices for price and budget requests. Use clearly labeled synthetic feedback in the terminal rehearsal. The future diner UI should display dish images while the assistant speaks about the matching dishes. |
 
 The frontend demo allows each submitted dish review to be anonymous or attributed to an explicitly entered public display name or nickname. The Share review action confirms the selected attribution. The persisted feedback contract is pending integration.
 

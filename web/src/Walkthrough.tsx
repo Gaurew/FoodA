@@ -223,6 +223,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           event.preventDefault()
           showStaff(true)
         }}>Staff demo entrance</a>}
+        {!usePhoneSignIn && <p><a href="?catalog=izipizi">View Izipizi Street menu</a></p>}
         </div>
       </section> : <div className="fooda-guest-shell">
         {(!paid && !billSent || orders.length > 0) && <nav className="fooda-tabs" aria-label="Visit navigation">
