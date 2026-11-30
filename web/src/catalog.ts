@@ -26,6 +26,5 @@ export async function loadCatalog(signal: AbortSignal): Promise<Catalog> {
   return response.json()
 }
 
-export const selectedCatalog = new URLSearchParams(window.location.search).get('catalog') === 'izipizi'
-  ? 'izipizi'
-  : 'demo'
+export const demoTables = fixture.tables
+export const selectedCatalog = new URLSearchParams(window.location.search).get('catalog') === 'demo' ? 'demo' : 'izipizi'

@@ -12,7 +12,7 @@ export default defineConfig({
       ],
     },
     proxy: {
-      '/api': process.env.FOODA_API_TARGET ?? 'http://127.0.0.1:8000',
+      '/api': { target: process.env.FOODA_API_TARGET ?? 'http://127.0.0.1:8000', ws: true },
     },
   },
 })

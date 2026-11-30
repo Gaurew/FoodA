@@ -1,6 +1,7 @@
 export interface DemoOrder {
   lines: Record<string, number>
   notes: Record<string, string>
+  request?: string
   stage: OrderStage
   placedAt: number
   stageAt: number
@@ -51,7 +52,13 @@ export interface SharedDishReview {
 export interface OrderReviewTarget {
   key: string
   orderIndex: number
-  dish: import('./DishCard').Dish
+  dish: import('./menuPresentation').Dish
+}
+
+export interface OrderTicket {
+  order: DemoOrder
+  lines: LineItem[]
+  reviewTargets: OrderReviewTarget[]
 }
 
 export interface TranscriptEntry {
