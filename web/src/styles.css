@@ -1,7 +1,20 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  color: #202923;
-  --paper: #f5f6f3;
+  --font-body: 'DM Sans Variable', system-ui, sans-serif;
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --paper: #f7f3ea;
+  --surface: #fffcf6;
+  --ink: #262c23;
+  --green: #264638;
+  --green-hover: #355949;
+  --lime: #e6ecdb;
+  --line: #ded8cb;
+  --muted: #555e51;
+  --focus: #4b7059;
+  --warm: #f3e5d2;
+  --radius-control: 10px;
+  --radius-panel: 18px;
+  font-family: var(--font-body);
+  color: var(--ink);
   background: var(--paper);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -11,3 +24,5 @@ body { margin: 0; }
 button, input, textarea, select { font: inherit; }
 a { color: inherit; }
 .catalog-status { width: min(calc(100% - 32px), 36rem); margin: 10vh auto; }
+
+.catalog-status h1 { font-family: var(--font-display); }

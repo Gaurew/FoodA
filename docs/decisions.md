@@ -76,6 +76,8 @@ The frontend demo allows each submitted dish review to be anonymous or attribute
 
 The demo provides diner-only transcript history in profile settings for up to 10 text entries from the current visit. Entries come from text received by the UI during craving submission, saved cart edits, and review dictation or submission. The list is held in memory and clears on reload, when staff open a fresh visit, or when the diner clears it. The demo does not collect raw audio.
 
+In the browser rehearsal, Leave table is available before any order is placed or after the bill is settled. It requires confirmation when an unsent cart would be discarded. Resume diner view keeps the active table and visit state.
+
 ## Deferred
 
 Accounts and remembered taste, multi-phone carts, payment and POS integrations, and detailed preparation tracking are outside the prototype slice. See [product scope](product.md#scope-boundaries).

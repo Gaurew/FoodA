@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { Search, X } from 'lucide-react'
+import { ChevronDown, Search, X } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
 import { isDrink, matchesSearch, type Dish } from './menuPresentation'
@@ -40,11 +40,14 @@ export function DiningMenu({ items, filters, onFilters, renderDish, snapshot }: 
       </div>
       {snapshot && <div className="menu-filter-row">
         <div className="menu-groups" role="group" aria-label="Menu type">{['All', 'Food', 'Drinks'].map(type =>
-          <Button key={type} variant="outline" aria-pressed={group === type} onClick={() => onFilters({ ...filters, group: type, category: '' })}>{type}</Button>)}</div>
-        <select aria-label="Menu category" value={category} onChange={event => onFilters({ ...filters, category: event.target.value })}>
-          <option value="">All categories</option>
-          {categories.map(name => <option key={name}>{name}</option>)}
-        </select>
+          <Button key={type} variant="outline" aria-pressed={group === type} onClick={() => { if (group !== type) onFilters({ ...filters, group: type, category: '' }) }}>{type}</Button>)}</div>
+        <div className="menu-category">
+          <select aria-label="Menu category" value={category} onChange={event => onFilters({ ...filters, category: event.target.value })}>
+            <option value="">All categories</option>
+            {categories.map(name => <option key={name}>{name}</option>)}
+          </select>
+          <ChevronDown size={16} aria-hidden="true" />
+        </div>
       </div>}
     </div>
     {snapshot && <p className="menu-source">Published menu snapshot. Ask staff about current prices, availability and allergies.</p>}

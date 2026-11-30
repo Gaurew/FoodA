@@ -173,7 +173,16 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     setDinerSignedIn(true)
   }
 
+  function resumeDiner() {
+    if (table) setDinerSignedIn(true)
+    showStaff(false)
+  }
+
+  const unpaid = tickets.length > 0 && !paid
+
   async function signOutDiner() {
+    if (unpaid) return
+    if (cartCount > 0 && !window.confirm('Leave the table and discard your cart?')) return
     if (usePhoneSignIn) {
       try {
         const response = await requestDinerAuth('sign-out', {})
@@ -182,8 +191,8 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
         dispatch({ type: 'notice', notice: 'Couldn’t sign out. Please try again.' })
         return
       }
-      startVisit('')
     }
+    startVisit('')
     setDinerSignedIn(false)
   }
 
@@ -200,7 +209,8 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
       {(staff || dinerSignedIn) && <>
         <p className="fooda-context"><strong>{catalog.restaurant.name}</strong>{table && <span>{table}</span>}</p>
         <ProfileSettings staff={staff} signedIn={dinerSignedIn} onSignOut={signOutDiner}
-          demo={!usePhoneSignIn} onSwitchView={() => showStaff(!staff)} onOpenHistory={() => setHistoryOpen(true)} />
+          demo={!usePhoneSignIn} unpaid={unpaid} onViewOrders={() => go('order')}
+          onSwitchView={() => staff ? resumeDiner() : showStaff(true)} onOpenHistory={() => setHistoryOpen(true)} />
       </>}
     </header>
     {!staff && dinerSignedIn && historyOpen && <TranscriptHistory entries={transcripts}
@@ -208,8 +218,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     {staff ? <StaffDesk signedIn={signedIn} table={table} firstTable={tables[0].label}
       tickets={tickets} now={now} reviews={visitReviews} called={visit.staff === 'requested'} requestedBill={requestedBill} paid={paid} bill={billTotal}
       onSignIn={() => signIn(true)} onOpenVisit={() => startVisit(tables[0].label)}
-      onDinerView={() => showStaff(false)}
-      onPreviewGuest={() => { setDinerSignedIn(false); showStaff(false) }} onUpdateOrder={updateOrder}
+      onDinerView={resumeDiner} onUpdateOrder={updateOrder}
       billSent={billSent} payment={payment} onSendPaymentStaff={() => dispatch({ type: 'payment', payment: 'staff-sent' })}
       onHandleStaffCall={() => dispatch({ type: 'send-staff' })}
       onSendBill={() => {

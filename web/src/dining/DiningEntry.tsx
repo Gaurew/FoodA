@@ -15,18 +15,20 @@ export function DiningEntry({ restaurant, table, location, hero, onStart, onStaf
   if (new URLSearchParams(window.location.search).get('preview') === '1') catalogQuery.set('preview', '1')
 
   return <section className="dining-landing">
-    <div className="landing-copy">
-      {table && <p className="landing-context">{table}</p>}
-      <h1>{restaurant}</h1>
-      <p className="landing-description">Browse the menu, get a recommendation, or order from your table.</p>
-      {table ? <Button size="large" onClick={onStart}>Start dining <ArrowRight size={18} aria-hidden="true" /></Button>
-        : <p role="alert">This table link is unavailable. Ask staff for the table QR.</p>}
-      {location && <p className="landing-location"><MapPin size={15} aria-hidden="true" /> {location}</p>}
+    <div className="landing-feature">
+      <div className="landing-copy">
+        {table && <p className="landing-context">{table}</p>}
+        <h1>{restaurant}</h1>
+        <p className="landing-description">Tell us what you’re craving, or browse the menu and order at your table.</p>
+        {table ? <Button size="large" onClick={onStart}>Start dining <ArrowRight size={18} aria-hidden="true" /></Button>
+          : <p role="alert">This table link is unavailable. Ask staff for the table QR.</p>}
+        {location && <p className="landing-location"><MapPin size={15} aria-hidden="true" /> {location}</p>}
+      </div>
+      {hero && <figure className="landing-image">
+        <img src={dishPhoto(hero)} alt="" fetchPriority="high" />
+        <figcaption>{hero.name} <span>Illustrative photo</span></figcaption>
+      </figure>}
     </div>
-    {hero && <figure className="landing-image">
-      <img src={dishPhoto(hero)} alt="" fetchPriority="high" />
-      <figcaption>{hero.name} <span>Illustrative photo</span></figcaption>
-    </figure>}
     <footer className="landing-footer">
       <span>{izipizi ? 'Published menu snapshot' : 'Fictional café'}</span>
       <a href={'/?' + catalogQuery.toString()}>{izipizi ? 'Juniper Café' : 'Izipizi Street'}</a>

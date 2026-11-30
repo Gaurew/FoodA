@@ -130,6 +130,8 @@
 
 - Reconciled the frontend branch with upstream. The merged application uses the upstream dining UI, visit reducer, and hosted voice path. The prior billing gate remains in the reducer.
 
+- Refined menu filter selection, category layout, dish price alignment, and profile action spacing. In the browser, verified the selected Food segment while hovered, Table 2 continuity through the staff switch, and that the diner cannot leave through the app until payment settles. Frontend build and nine tests passed.
+
 ## Decisions that changed or closed
 
 - The founders authorized setup. Use the confirmed FastAPI and React stack in separate workspaces in one repository.

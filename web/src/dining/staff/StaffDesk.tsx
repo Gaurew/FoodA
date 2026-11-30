@@ -19,7 +19,6 @@ interface StaffDeskProps {
   bill: number
   onSignIn: () => void
   onOpenVisit: () => void
-  onPreviewGuest: () => void
   onDinerView: () => void
   onUpdateOrder: (index: number, update: Partial<DemoOrder>) => void
   onHandleStaffCall: () => void
@@ -28,14 +27,14 @@ interface StaffDeskProps {
 
 export function StaffDesk({
   signedIn, table, firstTable, tickets, now, reviews, called, requestedBill, paid, bill,
-  onSignIn, onOpenVisit, onPreviewGuest, onDinerView, onUpdateOrder, onHandleStaffCall, onSettleBill, billSent, payment, onSendPaymentStaff, onSendBill,
+  onSignIn, onOpenVisit, onDinerView, onUpdateOrder, onHandleStaffCall, onSettleBill, billSent, payment, onSendPaymentStaff, onSendBill,
 }: StaffDeskProps) {
   const hasTasks = called || requestedBill
 
   return <section className="fooda-panel">
     <div className="fooda-row staff-desk-heading">
       <h1>Service desk</h1>
-      <button className="fooda-secondary" onClick={onDinerView}>Diner view</button>
+      <button className="fooda-secondary" onClick={onDinerView}>{table ? 'Resume diner view' : 'Diner view'}</button>
     </div>
     {!signedIn ? <button onClick={onSignIn}>Enter staff preview</button> : <>
       <div className="fooda-row">
@@ -43,7 +42,6 @@ export function StaffDesk({
         {(!table || paid) && <button onClick={onOpenVisit}>{paid ? 'Open fresh visit' : 'Open ' + firstTable}</button>}
       </div>
       {table && <>
-        <button className="fooda-secondary" onClick={onPreviewGuest}>Preview guest QR entry</button>
         <nav className="staff-desk-nav" aria-label="Service desk navigation">
           <a href="#staff-orders">Orders</a>
           {hasTasks && <a href="#staff-table-tasks">Table tasks</a>}

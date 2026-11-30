@@ -1,6 +1,8 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { type Catalog, loadCatalog } from './catalog'
+import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/fraunces'
 import './styles.css'
 import { Walkthrough } from './Walkthrough'
 import { PreviewFrame } from './PreviewFrame'

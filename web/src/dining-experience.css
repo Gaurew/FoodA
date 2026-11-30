@@ -10,7 +10,7 @@
   width: 32px;
   height: 32px;
 }
-.fooda-demo .dining-brand strong { font-size: 1.0625rem; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
+.fooda-demo .dining-brand strong { font-family: var(--font-display); font-size: 1.2rem; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; }
 .fooda-demo .fooda-context {
   min-width: 0;
   margin: 0 0 0 auto;
@@ -48,55 +48,58 @@
 .fooda-demo button.ui-large { min-height: 48px; padding-inline: 16px; font-size: var(--text-small); }
 .fooda-demo button.ui-outline[aria-pressed="true"] { background: var(--lime); border-color: var(--green); }
 .fooda-demo button.ui-primary:hover:not(:disabled) { background: var(--green-hover); }
-.fooda-demo :is(button.ui-outline, button.ui-ghost):hover:not(:disabled) { background-color: var(--lime); }
+.fooda-demo :is(button.ui-outline, button.ui-ghost):hover:not(:disabled, [aria-pressed="true"]) { background-color: var(--lime); }
 .ui-button:focus-visible, .ui-input:focus-visible { outline: 2px solid var(--focus, #406d51); outline-offset: 2px; }
 
-.dining-landing {
+.dining-landing { padding-top: clamp(18px, 3cqw, 38px); }
+.landing-feature {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: clamp(24px, 5cqw, 64px);
-  align-items: center;
-  padding-top: clamp(24px, 4cqw, 48px);
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.15fr);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
 }
+.landing-feature:not(:has(.landing-image)) { grid-template-columns: 1fr; }
+.landing-copy { align-self: center; padding: clamp(22px, 5cqw, 64px); }
 .fooda-demo .landing-copy h1 {
-  margin: 8px 0 14px;
-  font-size: clamp(1.875rem, calc(1.4rem + 1.8cqw), 3rem);
-  line-height: 1.12;
+  margin: 6px 0 14px;
+  font-size: clamp(2.4rem, calc(1.55rem + 3cqw), 4.5rem);
+  line-height: .99;
+  letter-spacing: -.055em;
   overflow-wrap: anywhere;
 }
-.fooda-demo .landing-description { color: var(--muted); max-width: 32ch; margin: 0 0 24px; }
-.landing-context, .landing-location { font-size: var(--text-small); color: var(--muted); }
-.landing-context { font-weight: 600; }
-.fooda-demo .landing-location { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
-.landing-image { min-width: 0; margin: 0; }
-.landing-image img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  max-height: 440px;
-  border-radius: var(--radius-panel);
-  object-fit: cover;
-  background: var(--lime);
+.fooda-demo .landing-description {
+  color: var(--muted);
+  max-width: 30ch;
+  margin: 0 0 22px;
 }
+.landing-context, .landing-location { font-size: var(--text-small); color: var(--muted); }
+.fooda-demo .landing-context { margin: 0; font-weight: 650; }
+.fooda-demo .landing-location { display: flex; align-items: center; gap: 6px; margin-top: 16px; }
+.landing-image { position: relative; min-width: 0; min-height: 360px; margin: 0; background: var(--lime); }
+.landing-image img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .landing-image figcaption {
+  position: absolute;
+  inset: auto 0 0;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
   justify-content: space-between;
-  gap: 0 12px;
-  margin-top: 7px;
+  gap: 3px 12px;
+  padding: 8px 14px;
+  background: var(--surface);
+  color: var(--ink);
   font-size: var(--text-caption);
-  font-weight: 600;
+  font-weight: 650;
 }
 .landing-image figcaption span { color: var(--muted); font-weight: 400; }
 .landing-footer {
-  grid-column: 1 / -1;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 4px 18px;
-  padding: 10px 0 max(10px, env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-bottom: env(safe-area-inset-bottom);
   font-size: var(--text-small);
   color: var(--muted);
 }
@@ -128,7 +131,7 @@
 .dining-intro { padding: clamp(16px, 3cqw, 32px); border-radius: var(--radius-panel); background: var(--lime); }
 .fooda-demo .dining-intro p { max-width: 36ch; color: var(--muted); margin: 0 0 14px; }
 .dining-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.fooda-demo .dining-actions button.ui-outline { border-color: #a5b2a2; }
+.fooda-demo .dining-actions button.ui-outline { border-color: var(--green); }
 .fooda-demo .dining-actions button.ui-outline:hover { background-color: var(--surface); }
 .dining-features h2 { margin-bottom: 12px; }
 .feature-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -176,14 +179,23 @@
 .menu-search .ui-icon { margin-inline-end: -10px; }
 .menu-filter-row, .menu-groups { display: flex; gap: 8px; align-items: center; }
 .menu-filter-row { flex-wrap: wrap; align-items: stretch; }
-.menu-groups { gap: 2px; border-radius: var(--radius-control); background: #e7ebe6; }
+.menu-groups { gap: 2px; border-radius: var(--radius-control); background: var(--lime); }
 .fooda-demo .menu-groups button.ui-outline { border-color: transparent; padding-inline: 12px; border-radius: 9px; }
-.fooda-demo .menu-groups button[aria-pressed="true"] {
+.fooda-demo .menu-groups button.ui-outline[aria-pressed="true"] {
   background: var(--surface);
   box-shadow: 0 1px 3px #18291f26;
   color: var(--green);
 }
-.fooda-demo .menu-filter-row select { min-height: 44px; min-width: 0; color: var(--ink); }
+.menu-category { position: relative; min-width: 0; max-width: 100%; }
+.fooda-demo .menu-category select {
+  appearance: none; display: block; box-sizing: border-box; width: 100%;
+  min-height: 44px; padding: 8px 34px 8px 12px; font-size: var(--text-small);
+  text-overflow: ellipsis;
+}
+.menu-category svg {
+  position: absolute; top: 50%; right: 12px; transform: translateY(-50%);
+  pointer-events: none;
+}
 .fooda-demo .menu-source { margin: 8px 0 24px; color: var(--muted); font-size: var(--text-small); }
 .menu-section + .menu-section { margin-top: 26px; }
 .menu-section h2 { margin-bottom: 10px; }
@@ -200,9 +212,8 @@
 .fooda-dish[data-photo="true"] { display: grid; grid-template-columns: minmax(0, 1fr) clamp(60px, 18cqw, 80px); align-items: start; }
 .fooda-dish img { grid-column: 2; grid-row: 1; width: calc(100% - 10px); aspect-ratio: 1; margin: 10px 10px 0 0; border-radius: var(--radius-control); object-fit: cover; display: block; }
 .fooda-dish-body { display: flex; flex-direction: column; align-items: flex-start; flex: 1; gap: 5px; min-width: 0; padding: 12px; grid-column: 1; grid-row: 1; }
-.fooda-dish .dish-heading { align-items: start; flex-wrap: nowrap; width: 100%; gap: 8px; }
+.fooda-dish .dish-heading { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; width: 100%; gap: 8px; }
 .dish-heading h3 { overflow-wrap: anywhere; }
-.fooda-dish[data-photo="true"] .dish-heading { flex-wrap: wrap; justify-content: flex-start; gap: 2px 8px; }
 .dish-heading span { font-size: var(--text-small); font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fooda-demo .fooda-dish p { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-small); }
 .fooda-dish small, .dish-options, .fooda-quote { color: var(--muted); font-size: var(--text-small); }
@@ -258,7 +269,7 @@
   .menu-filters { flex-direction: row; align-items: stretch; }
   .menu-search { flex: 1; min-width: 0; }
   .menu-filter-row { flex-wrap: nowrap; }
-  .menu-filter-row select { max-width: 14rem; }
+  .menu-category { max-width: 14rem; }
 }
 @container dining-site (max-width: 760px) {
   .dining-home { grid-template-columns: 1fr; gap: 22px; }
@@ -267,9 +278,11 @@
   .fooda-demo .fooda-header { gap: 8px; }
   .fooda-demo .fooda-context { font-size: .8125rem; }
   .dining-brand > span { width: 28px; height: 28px; }
-  .dining-landing { grid-template-columns: 1fr; gap: 16px; padding-top: 14px; }
-  .landing-image { order: -1; }
-  .landing-image img { aspect-ratio: 16 / 9; max-height: 235px; }
+  .dining-landing { padding-top: 14px; }
+  .landing-feature { grid-template-columns: 1fr; }
+  .landing-copy { padding: 20px; }
+  .landing-image { order: -1; min-height: 0; aspect-ratio: 16 / 10; }
+  .landing-image figcaption { padding-inline: 12px; }
   .fooda-demo .landing-copy h1 { margin: 4px 0 8px; }
   .fooda-demo .landing-description { margin-bottom: 14px; }
   .landing-copy button { width: 100%; }
@@ -281,7 +294,7 @@
   .fooda-demo .fooda-tabs .ui-button svg { width: 17px; height: 17px; }
   .fooda-screen { padding-top: 14px; }
   .dining-actions > button { flex: 1 1 auto; }
-  .menu-filter-row > select { flex: 1 1 8rem; }
+  .menu-category { flex: 0 1 auto; }
   .menu-groups { flex: 1 1 auto; }
   .menu-groups > button { flex: 1 1 0; }
   .fooda-menu { grid-template-columns: minmax(0, 1fr); }
@@ -299,4 +312,8 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .ui-button { transition: none; }
+}
+
+@container dining-site (max-width: 360px) {
+  .menu-category { flex-basis: 100%; }
 }

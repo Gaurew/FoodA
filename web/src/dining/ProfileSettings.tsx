@@ -5,11 +5,13 @@ interface ProfileSettingsProps {
   demo: boolean
   signedIn: boolean
   onSignOut: () => void
+  unpaid: boolean
+  onViewOrders: () => void
   onSwitchView: () => void
   onOpenHistory: () => void
 }
 
-export function ProfileSettings({ staff, demo, signedIn, onSignOut, onSwitchView, onOpenHistory }: ProfileSettingsProps) {
+export function ProfileSettings({ staff, demo, signedIn, onSignOut, unpaid, onViewOrders, onSwitchView, onOpenHistory }: ProfileSettingsProps) {
   const [open, setOpen] = useState(false)
   const avatar = useRef<HTMLButtonElement>(null)
 
@@ -38,10 +40,18 @@ export function ProfileSettings({ staff, demo, signedIn, onSignOut, onSwitchView
       {!staff && signedIn && <button className="fooda-secondary" aria-haspopup="dialog" onClick={onOpenHistory}>
         Transcript history
       </button>}
-      {!staff && signedIn && <button className="fooda-secondary" onClick={() => {
-        setOpen(false)
-        onSignOut()
-      }}>{demo ? 'Leave table' : 'Log out'}</button>}
+      {!staff && signedIn && <div className="fooda-profile-exit">
+        {unpaid ? <>
+          <p>Settle your bill before leaving the table.</p>
+          <button className="fooda-secondary" onClick={() => {
+            setOpen(false)
+            onViewOrders()
+          }}>View orders</button>
+        </> : <button className="fooda-secondary" onClick={() => {
+          closeSettings()
+          onSignOut()
+        }}>{demo ? 'Leave table' : 'Log out'}</button>}
+      </div>}
     </section>}
   </div>
 }
