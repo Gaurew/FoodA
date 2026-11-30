@@ -3,24 +3,24 @@
 import json
 import re
 
-from .catalog import DemoCatalog, MenuItem
+from .catalog import DemoCatalog, MenuItem, izipizi_sample_recommendations
 from .voice_menu_names import resolve_menu_names
 from .voice_turns import CHICKEN_INGREDIENT, RECOMMENDATION, avoids_chicken, normalize_turn
 
 
 MENU_MATCH_LIMIT = 6
-IZIPIZI_DEMO_FEEDBACK = {
-    "salads_bali_bowl": (24, 21, "A lighter bowl with a mix of textures."),
-    "cold_plates_silken_tofu_carpaccio": (18, 15, "The tofu was especially soft."),
-    "dim_sum_and_bao_crystal_vegetable_dimsum": (32, 29, "The sweet corn stood out."),
-    "soup_noodles_soba_noodles_soup": (34, 30, "The broth was creamy and felt light."),
-    "soup_noodles_tori_paitan_ramen": (42, 38, "The broth was rich and comforting."),
-}
 MENU_WORD = re.compile(r"[a-z0-9]+")
+MENU_STOP_WORDS = set(
+    "about add all and any are can could did does feel for from give had has have how its just like may menu "
+    "more need one only out please should some something tell than that the their them then there these they "
+    "this those today too try two very want was were what when where which who will with would you your "
+    "aur hai hain kar karo kaha kya mein mujhe tha woh yeh recommend recommends recommendation recommendations interesting unusual ".split()
+)
 MENU_SYNONYMS = {
     "रामेन": "ramen", "रैमेन": "ramen", "उडोन": "udon", "नूडल्स": "noodles",
     "soupy": "soup broth", "creamy": "cream creamy", "ramyeon": "ramen",
     "पालक": "spinach", "sojo": "soju", "whisky": "whiskey", "wisky": "whiskey",
+    "comfort": "comforting creamy broth", "comforting": "comforting creamy broth",
 }
 MENU_SYNONYM = re.compile(r"(?<!\w)(?:" + "|".join(MENU_SYNONYMS) + r")(?!\w)")
 NO_FISH = re.compile(
@@ -33,13 +33,18 @@ MENU_OVERVIEW = re.compile(r"what (?:do you have|is available)|available है|
 DIM_SUM = re.compile(r"\bdim[ -]?(?:sum|sim)s?\b|डिम\s*स[मं]")
 WHISKY = re.compile(r"\b(?:whisky|whiskey|wisky)\b|व्हिस्की")
 SOJU = re.compile(r"\b(?:soju|sojo)\b|सोजू")
-DRINKS = re.compile(r"\bdrinks?\b|ड्रिंक्स")
+DRINKS = re.compile(r"\b(?:drinks?|beverages?|something to drink|peene ke liye)\b|ड्रिंक्स?|पीने के लिए|पीने का मन")
 ORDINAL = re.compile(r"(?:(?:the )?(?:first|second|third) (?:one|option)|पहला वाला|दूसरा वाला)")
 VEGETARIAN_PREFERENCE = re.compile(
     r"\b(?:i am|i'm|i eat only|only|main|mein) (?:a )?(?:vegetarian|veg)\b|"
     r"(?:मैं|सिर्फ) (?:vegetarian|veg|शाकाहारी)\b|शाकाहारी हूँ"
 )
 VEGETARIAN_LABELS = {"vegetarian", "vegan"}
+NON_VEGETARIAN = re.compile(r"\b(?:non[ -]?veg(?:etarian)?|apart from veg)\b|नॉन[ -]?वेज|मांसाहारी")
+MEAT_OR_SEAFOOD = re.compile(r"\b(?:chicken|duck|pork|lamb|buff|beef|fish|prawns?|shrimp|calamari)\b", re.I)
+VEGETARIAN_CRAVING = re.compile(
+    r"\b(?:vegetarian|veg|vegan)\b|शाकाहारी"
+)
 NO_SPINACH = re.compile(r"\b(?:no|without|skip) spinach\b|(?:spinach|पालक).{0,35}(?:नहीं चाहिए|nahi chahiye)")
 DRINK_CATEGORIES = {
     "asian highballs", "beer", "black bear boba", "brandy", "cocktails", "coffee cocktails",
@@ -70,7 +75,7 @@ SPINACH_CAVEAT = {
 def menu_words(text: str) -> set[str]:
     text = DIM_SUM.sub("dimsum", text)
     text = MENU_SYNONYM.sub(lambda match: MENU_SYNONYMS[match[0]], text)
-    return {word for word in MENU_WORD.findall(text) if len(word) >= 3}
+    return {word for word in MENU_WORD.findall(text) if len(word) >= 3} - MENU_STOP_WORDS
 
 
 def requested_categories(text: str) -> set[str]:
@@ -103,6 +108,7 @@ def select_voice_menu(
     catalog: DemoCatalog, user_turns: list[str], previous_reply: str = "",
     *, name_matches: dict[str, str] | None = None,
     preference_turns: list[str] | None = None,
+    broad_food_options: bool = False,
 ) -> tuple[list[MenuItem], list[dict[str, str]]]:
     normalized_turns = [normalize_turn(turn) for turn in user_turns]
     latest = normalized_turns[-1] if normalized_turns else ""
@@ -115,6 +121,8 @@ def select_voice_menu(
     focus = menu_words(re.sub(r"not too spicy", "mild", NO_FISH.sub("", latest)))
     background = menu_words(query)
     vegetarian = any(VEGETARIAN_PREFERENCE.search(turn) for turn in preferences)
+    non_vegetarian = bool(NON_VEGETARIAN.search(latest))
+    vegetarian = vegetarian and not non_vegetarian
     exclude_spinach = any(NO_SPINACH.search(turn) for turn in preferences)
     current_category = requested_categories(latest)
     if not current_category and RECOMMENDATION.search(latest):
@@ -131,10 +139,19 @@ def select_voice_menu(
         name_matches = resolve_menu_names(catalog, previous_reply, allow_fuzzy=False)
     elif name_matches is None:
         name_matches = resolve_menu_names(catalog, latest)
+    if not name_matches and not non_vegetarian and (RECOMMENDATION.search(latest) or re.search(r"\b(?:something|anything|kuch)\b|कुछ", latest)):
+        vegetarian |= bool(VEGETARIAN_CRAVING.search(latest))
     catalog_categories = {item.category.casefold() for item in catalog.items if item.category}
     current_category &= catalog_categories
+    drink_request = bool(current_category and current_category <= DRINK_CATEGORIES)
+    if non_vegetarian and name_matches and all(match == "fuzzy" for match in name_matches.values()):
+        name_matches = {}
+    if drink_request and name_matches:
+        name_matches = {item.id: name_matches[item.id] for item in catalog.items if item.id in name_matches
+                        and (item.category or "").casefold() in DRINK_CATEGORIES}
     conflicts: list[dict[str, str]] = []
     scored: list[tuple[int, MenuItem]] = []
+    broad_candidates = []
 
     for item in catalog.items:
         if name_matches and item.id not in name_matches:
@@ -142,6 +159,10 @@ def select_voice_menu(
         if not name_matches and item.available is False:
             continue
         category = (item.category or "").casefold()
+        if non_vegetarian and not drink_request and (category in DRINK_CATEGORIES
+            or category == "izi deals" or VEGETARIAN_LABELS.intersection(item.attributes)
+            or not (category.startswith("non veg") or MEAT_OR_SEAFOOD.search(" ".join((item.name, *item.ingredients))))):
+            continue
         if vegetarian and category not in DRINK_CATEGORIES and not VEGETARIAN_LABELS.intersection(item.attributes):
             continue
         names = {normalize_turn(name) for name in (item.name, *item.aliases)}
@@ -160,6 +181,9 @@ def select_voice_menu(
         facts = menu_words(normalize_turn(listed_facts))
         if exclude_spinach and "spinach" in facts:
             continue
+        fish = listed_fish(item) if exclude_fish else None
+        if not fish and category not in DRINK_CATEGORIES and item.available is not False:
+            broad_candidates.append(item)
         latest_name = item.id in name_matches
         score = 100 * latest_name + 8 * len(focus & name_words) + 4 * len(background & name_words)
         score += 2 * len(background & (category_words | facts))
@@ -172,7 +196,6 @@ def select_voice_menu(
         if not score:
             continue
 
-        fish = listed_fish(item) if exclude_fish else None
         if fish:
             if latest_name or background & name_words:
                 conflicts.append({"name": item.name, "listed_ingredient": fish})
@@ -181,14 +204,10 @@ def select_voice_menu(
 
     scored.sort(key=lambda match: match[0], reverse=True)
     items = [item for _, item in scored[:MENU_MATCH_LIMIT]]
+    if not items and not name_matches and not current_category and (broad_food_options or non_vegetarian):
+        items = sorted(broad_candidates, key=lambda item: item.chef_specialty, reverse=True)[:3]
     if not items and not name_matches and not current_category and (RECOMMENDATION.search(latest) or MENU_OVERVIEW.search(latest)):
-        items = [
-            item for item in catalog.items if item.available is not False and item.chef_specialty
-            and (not exclude_fish or not listed_fish(item))
-            and (not exclude_chicken or not CHICKEN_INGREDIENT.search(" ".join((item.name, item.description, *item.ingredients))))
-            and (not vegetarian or VEGETARIAN_LABELS.intersection(item.attributes))
-            and (not exclude_spinach or "spinach" not in menu_words(normalize_turn(" ".join(item.ingredients))))
-        ][:3]
+        items = [item for item in broad_candidates if item.chef_specialty][:3]
 
     return items, conflicts[:MENU_MATCH_LIMIT]
 
@@ -213,15 +232,15 @@ def voice_menu_json(
     feedback = []
     if include_demo_feedback:
         examples = {review.item_id: review.text for review in catalog.sample_feedback}
-        summaries = IZIPIZI_DEMO_FEEDBACK if catalog.restaurant.id == "izipizi_street_kalyani_nagar" else {}
+        summaries = izipizi_sample_recommendations() if catalog.restaurant.id == "izipizi_street_kalyani_nagar" else {}
         for item in items:
             if item.available is False:
                 continue
             if item.id in summaries:
-                responses, would_recommend, note = summaries[item.id]
+                sample = summaries[item.id]
                 feedback.append({
-                    "dish": item.name, "kind": "seeded_feedback", "text": note,
-                    "responses": responses, "would_recommend": would_recommend,
+                    "dish": item.name, "kind": "seeded_feedback", "text": sample.text,
+                    "responses": sample.responses, "would_recommend": sample.would_recommend,
                 })
             elif item.id in examples:
                 feedback.append({"dish": item.name, "kind": "seeded_feedback", "text": examples[item.id]})

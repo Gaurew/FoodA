@@ -1,6 +1,6 @@
 {
   "status": "proposed",
-  "scenario": "A staff member opens a fictional visit, a guest orders two chicken ramen with one mild, and staff acknowledge it.",
+  "scenario": "A staff member opens a simulated Izipizi visit, a guest orders Tori Paitan Ramen and Sukuna, and staff acknowledge it.",
   "exchanges": {
     "open_visit": {
       "method": "POST",
@@ -23,10 +23,10 @@
         "cart_revision": 4,
         "quote_id": "quote_4",
         "currency": "INR",
-        "total_rupees": "598.00",
+        "total_rupees": "1390.00",
         "lines": [
-          {"line_id": "line_1", "item_id": "ramen_chicken", "quantity": 1, "modifier_ids": []},
-          {"line_id": "line_2", "item_id": "ramen_chicken", "quantity": 1, "modifier_ids": ["mild"]}
+          {"line_id": "line_1", "item_id": "soup_noodles_tori_paitan_ramen", "quantity": 1, "modifier_ids": []},
+          {"line_id": "line_2", "item_id": "veg_sushi_rolls_sukuna", "quantity": 1, "modifier_ids": []}
         ]
       }
     },
@@ -34,7 +34,7 @@
       "method": "POST",
       "path": "/api/guest/orders",
       "request": {"cart_revision": 4, "quote_id": "quote_4", "idempotency_key": "demo-confirm-1"},
-      "response": {"order_id": "order_101", "status": "submitted", "currency": "INR", "total_rupees": "598.00"}
+      "response": {"order_id": "order_101", "status": "submitted", "currency": "INR", "total_rupees": "1390.00"}
     },
     "submit_changed_quote": {
       "status": 409,

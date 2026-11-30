@@ -34,10 +34,7 @@ GREETINGS = {
 
 
 def load_voice_catalog() -> DemoCatalog:
-    catalog = environ.get("FOODA_CATALOG", "demo").strip().lower()
-    if catalog == "demo" or catalog == "izipizi":
-        return load_fixture(catalog)
-    raise SystemExit("Set FOODA_CATALOG to demo or izipizi in the root .env. Keep one catalog line.")
+    return load_fixture()
 
 
 def configured_language() -> str | None:

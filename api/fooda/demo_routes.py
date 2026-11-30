@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
 from . import diner_voice, sarvam_voice
-from .catalog import CatalogName, DemoCatalog, load_fixture
+from .catalog import CatalogName, DemoCatalog
 from .database import read_catalog
 from .voice_captions import voice_captions
 
@@ -44,18 +44,19 @@ def demo_routes(path: Path) -> APIRouter:
     router = APIRouter()
     router.add_api_websocket_route("/api/demo/voice/captions", voice_captions)
 
-    @router.get("/api/demo/catalog", tags=["Demo"], response_model_exclude_unset=True)
-    def demo_catalog(catalog: CatalogName = "demo") -> DemoCatalog:
+    def current_catalog() -> DemoCatalog:
         try:
-            if catalog == "izipizi":
-                return load_fixture(catalog)
             return read_catalog(path)
         except (OSError, sqlite3.DatabaseError, ValidationError) as error:
             raise HTTPException(status_code=503, detail="The requested catalog is unavailable") from error
 
+    @router.get("/api/demo/catalog", tags=["Demo"], response_model_exclude_unset=True)
+    def demo_catalog(catalog: CatalogName = "izipizi") -> DemoCatalog:
+        return current_catalog()
+
     @router.get("/api/health", tags=["System"])
     def health() -> Health:
-        demo_catalog()
+        current_catalog()
         return Health()
 
     @router.get("/api/demo/voice", tags=["Demo voice"])
@@ -70,7 +71,7 @@ def demo_routes(path: Path) -> APIRouter:
     def voice_greeting(selection: VoiceCatalog, request: Request) -> diner_voice.SpokenReply:
         require_voice()
         started = perf_counter()
-        restaurant = demo_catalog(selection.catalog).restaurant.name
+        restaurant = current_catalog().restaurant.name
         reply = diner_voice.with_audio(diner_voice.SpokenReply(text=diner_voice.greeting(restaurant)))
         log_voice("greeting", voice_request_id(request), started, "audio_ready" if reply.audio else "audio_unavailable")
         return reply
@@ -104,7 +105,7 @@ def demo_routes(path: Path) -> APIRouter:
         started = perf_counter()
         request_id = voice_request_id(request)
         try:
-            reply = diner_voice.answer(demo_catalog(catalog), turn)
+            reply = diner_voice.answer(current_catalog(), turn)
         except sarvam_voice.ProviderError:
             log_voice("turn", request_id, started, "provider_error")
             raise HTTPException(status_code=502, detail="The assistant is temporarily unavailable.") from None

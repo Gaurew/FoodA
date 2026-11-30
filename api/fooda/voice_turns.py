@@ -14,13 +14,18 @@ WAIT_REQUEST = re.compile(
     r" मैं सोच रह[ाी] हूँ| मैं सोच रहा हूं| सा)?"
 )
 THINKING_FILLER = re.compile(r"(?:uh+|um+|erm+|hmm+|ah+|अ+|अह+|हम्म?)(?: (?:uh+|um+|erm+|hmm+|ah+|अ+|अह+|हम्म?))*")
+PLACE_ORDER = (
+    r"(?:let's |please )?(?:place|submit|send) (?:this|my|our|the) order|"
+    r"(?:ये|यह|इस|ye|yeh|is) (?:order|ऑर्डर) (?:place )?"
+    r"(?:करते हैं|कर देते हैं|कर दीजिए|कर दो|करना है|karte hain|kar dete hain|kar dijiye|kar do|karna hai|krna hia)"
+)
+ORDER_PLACEMENT = re.compile(r"(?:(?:okay|ok|yes|sure|हाँ|हां|haan|ठीक है) )?(?:" + PLACE_ORDER + r")(?: now| please)?")
 FINALIZE_REQUEST = re.compile(
     r"(?:(?:okay|ok|yes|sure|हाँ|हां|haan|ठीक है) )?"
-    r"(?:let's (?:finalize|place)(?: (?:it|the order))?|"
-    r"(?:please )?(?:place|submit|send) (?:my|our|the) order(?: please)?|"
+    r"(?:let's (?:finalize|place)(?: it)?|let's finalize the order|"
+    + PLACE_ORDER + r"|"
     r"(?:final|finalize|फाइनल|order|ऑर्डर) (?:करते हैं|कर देते हैं|कर दो|करना है|"
-    r"karte hain|kar dete hain|kar do|karna hai)|"
-    r"(?:ये|यह|ye|yeh) (?:order|ऑर्डर) (?:करना है|karna hai|krna hia))"
+    r"karte hain|kar dete hain|kar do|karna hai))(?: now| please)?"
 )
 STAFF_TO_ORDER = {
     "en-IN": "Please let the staff know your choices when you're ready to place the order.",
@@ -63,15 +68,16 @@ RECOMMENDATION = re.compile(
 )
 PRICE_QUESTION = re.compile(
     r"\b(?:prices?|costs?|how much|under (?:rs|₹)?\s*\d|budget|kitn[aei] k[aei]|daam)\b|"
-    r"₹|कीमत|दाम|कितन[ेाी] (?:का|की|के|रुपये|पैसे|है)|कितना पड़"
+    r"₹|कीमत|दाम|कितन[ेाी] (?:का|की|के|रुपये|पैसे|है)|कितना पड़|कितर[ोाीे] (?:रो|री|रा)|\bkitar[oaie] (?:ro|ri|ra)\b"
 )
 FEEDBACK_QUESTION = re.compile(
-    r"\b(?:reviews?|feedback|popular|popularity|most liked|highest rated|what (?:do )?people)\b|"
+    r"\b(?:reviews?|feedback|popular|popularity|most liked|highest rated|"
+    r"what (?:(?:do|did) )?people (?:say|think|recommend|like)|people's recommendations?)\b|"
     r"लोगों (?:को|ने)|लोग क्या|रिव्यू"
 )
 FEEDBACK_FOLLOWUP = re.compile(
     r"(?:और )?लोग क्या (?:बोल|कह) रहे हैं(?: कि .+)?|"
-    r"(?:and )?what (?:do|did) people (?:say|think)(?: about (?:it|that))?"
+    r"(?:and )?what (?:do|did) people (?:say|think)(?: about (?:it|this(?: dish)?|that(?: dish)?))?"
 )
 SELECTION_REQUEST = re.compile(
     r"\b(?:i(?:'ll| will) (?:have|take|order)|i(?:'d| would) like to order|let's (?:get|order|take)|"
@@ -79,9 +85,12 @@ SELECTION_REQUEST = re.compile(
 )
 SALES_PROMPT = re.compile(
     r"\b(?:would you like (?:me to )?(?:to )?(?:try|take|order|add|pick|choose|finalize|go with)|"
-    r"which (?:one|dish|option) (?:would you like|do you want)|shall (?:i|we) (?:add|order|finalize))\b|"
-    r"(?:कौन\s*सा|कौन\s*सी|कौनसा|कौनसी|इसे|इनमें से).{0,40}(?:लेना|try करना|order करना|लेंगे|चुनेंगे)|"
-    r"(?:लेना|try करना|order करना|चुनना) चाहेंगे|(?:कौन\s*सा|कौनसा) लें|"
+    r"which (?:one|dish|option) (?:would you like|do you want)|shall (?:i|we) (?:add|order|finalize)|"
+    r"(?:you should|(?:you can )?go ahead and|just) (?:buy|order|add)|"
+    r"(?:allow me to|let me) (?:add|order)|want to (?:add|order|share))\b|"
+    r"^\s*(?:please )?(?:buy|order|add)\s+|"
+    r"(?:कौन\s*सा|कौन\s*सी|कौनसा|कौनसी|इसे|इनमें से).{0,40}(?:लेना|try करना|(?:order|ऑर्डर) करना|लेंगे|चुनेंगे)|"
+    r"(?:लेना|try करना|(?:order|ऑर्डर) करना|चुनना) चाहेंगे|(?:कौन\s*सा|कौनसा) लें|यही चाहिए या|"
     r"\b(?:kaun\s*sa|kaunsa|kaun\s*si|kaunsi|konsa|konsi|inmein se).{0,40}(?:lena|lenge|log[eai]|chahenge)\b|"
     r"\b(?:lena|order karna|try karna) chahenge\b",
     re.IGNORECASE,

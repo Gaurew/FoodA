@@ -40,18 +40,18 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
             "मुझे Ramen खाने का मन हो रहा है।", "थोडीशी म्हणजे soupy, creamy.",
             "I don't want fish in it.", "Not too spicy but hot creamy थोड़ी सी ऐसी चाहिए but Asian.",
         ]
-        catalog = load_fixture("izipizi")
+        catalog = load_fixture()
         items, conflicts = select_voice_menu(catalog, turns)
         self.assertNotIn("Tori Paitan Ramen", {item.name for item in items})
         self.assertIn({"name": "Tori Paitan Ramen", "listed_ingredient": "fish cake"}, conflicts)
-        reply, calls = await self.run_turn(turns, language="hinglish", catalog="izipizi")
+        reply, calls = await self.run_turn(turns, language="hinglish")
         self.assertEqual(calls, 0)
         self.assertIn("Soba Noodles Soup", reply)
         self.assertIn("miso oat milk broth", reply)
         self.assertIn("staff", reply)
 
     async def test_menu_search_is_bounded_and_prefers_the_named_dish(self):
-        catalog = load_fixture("izipizi")
+        catalog = load_fixture()
         result = json.loads(voice_menu_json(catalog, *select_voice_menu(catalog, ["How much is chicken ramen?"])))
         self.assertEqual(result["matching_items"][0]["name"], "Tori Paitan Ramen")
         self.assertIn("chicken ramen", result["matching_items"][0]["aliases"])
@@ -102,7 +102,8 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(result["matching_items"], [])
 
         with patch.dict(os.environ, {"FOODA_CATALOG": "demo"}):
-            self.assertEqual(json.loads(await tool(context, "Sukuna"))["matching_items"], [])
+            result = json.loads(await tool(context, "Sukuna"))
+            self.assertEqual([item["name"] for item in result["matching_items"]], ["Sukuna"])
 
     async def test_unresolved_turn_exposes_search_tool_once(self):
         context = llm.ChatContext.empty()
@@ -121,7 +122,7 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual([part async for part in agent.llm_node(context, agent.tools, None)], ["0"])
 
     async def test_vegetarian_dim_sum_preference_survives_a_follow_up(self):
-        catalog = load_fixture("izipizi")
+        catalog = load_fixture()
         turns = [
             "खाने में क्या-क्या available है? Like मेरा थोड़ा सा आज dim sims और ये वाला खाने का मन है, "
             "but मैं vegetarian हूँ। लेकिन but मुझे उसमें कुछ पालक पत्ती और ये सब नहीं चाहिए। "
@@ -133,14 +134,14 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(items[0].name, "Crystal Vegetable Dimsum")
             self.assertTrue(all({"vegetarian", "vegan"} & set(item.attributes) for item in items))
             self.assertTrue(all(item.category == "Dim Sum and Bao" for item in items))
-        reply, calls = await self.run_turn(turns[:1], language="hinglish", catalog="izipizi")
+        reply, calls = await self.run_turn(turns[:1], language="hinglish")
         self.assertEqual(calls, 0)
         self.assertIn("Crystal Vegetable Dimsum", reply)
         self.assertIn("पालक नहीं लिखा है", reply)
         self.assertIn("staff", reply)
 
     async def test_an_exact_soup_alias_excludes_unrelated_prawn_dishes(self):
-        catalog = load_fixture("izipizi")
+        catalog = load_fixture()
         items, _ = select_voice_menu(
             catalog, ["Tom Yum Soup में prawns add करने का कितना है?"],
             "How about Silken Tofu Carpaccio?",
@@ -149,14 +150,14 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(next(m.price_rupees for m in items[0].modifiers if m.id == "add_prawns"), 50)
 
     async def test_whisky_category_excludes_preceding_dim_sum_results(self):
-        catalog = load_fixture("izipizi")
+        catalog = load_fixture()
         turns = ["मुझे dim sim recommend करो।", "कुछ whisky-wisky है क्या कुछ?"]
         items, _ = select_voice_menu(catalog, turns, "Try Crystal Vegetable Dimsum.")
         self.assertTrue(items)
         self.assertEqual({item.category for item in items}, {"Whiskey"})
 
     async def test_unmatched_named_soju_does_not_return_generic_soju(self):
-        catalog = load_fixture("izipizi")
+        catalog = load_fixture()
         for turn in ("Sojo Mamuang है क्या? Soju Mom कैसा होता है वो?", "ठीक है, Ginger Soju कर देते हैं।"):
             with self.subTest(turn=turn):
                 items, _ = select_voice_menu(catalog, [turn], "Try Jinro Soju Original.")
@@ -168,7 +169,7 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
         reply, calls = await self.run_turn(
             ["Okay. Shiro Miso Soup Bowl, Silken Tofu Carpaccio, Laarb Gai, Izi Ceviche.",
              "अरे ये तो मुझे पता है। बार-बार menu repeat मत करो।"],
-            language="hinglish", catalog="izipizi", previous_reply="Shiro Miso Soup Bowl and Silken Tofu Carpaccio.",
+            language="hinglish", previous_reply="Shiro Miso Soup Bowl and Silken Tofu Carpaccio.",
         )
         self.assertEqual(calls, 0)
         self.assertNotIn("Soup", reply)
@@ -177,12 +178,12 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
         reply, calls = await self.run_turn(
             ["मुझे Ramen खाने का मन हो रहा है।", "I don't want fish in it.",
              "Udon वाले lock कर देते हैं। और सुनो, ये कितना time लगेगा दोनों को बनने में, ये बता सकते हो?"],
-            language="hinglish", catalog="izipizi",
+            language="hinglish",
         )
         self.assertEqual((reply, calls), ("Homemade Udon का एक portion। Prep time staff बता पाएँगे।", 0))
 
     async def run_turn(
-        self, messages: list[str], language: str = "rajasthani", catalog: str = "demo",
+        self, messages: list[str], language: str = "rajasthani",
         previous_reply: str | None = None,
     ) -> tuple[str, int]:
         context = llm.ChatContext.empty()
@@ -192,10 +193,10 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
             context.add_message(role="user", content=message)
 
         async def choose_a_dish(*_args):
-            yield "Smoky Chicken Ramen"
+            yield "Tori Paitan Ramen"
 
         with (
-            patch.dict(os.environ, {"FOODA_VOICE_LANGUAGE": language, "FOODA_CATALOG": catalog}),
+            patch.dict(os.environ, {"FOODA_VOICE_LANGUAGE": language}),
             patch.object(Agent.default, "llm_node", side_effect=choose_a_dish) as model,
         ):
             reply = "".join([part async for part in create_agent().llm_node(context, [], None)])
@@ -261,7 +262,7 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
                                  ["Which ramen did you mean?"])
 
     async def test_menu_payload_only_includes_relevant_demo_notes_and_requested_prices(self):
-        catalog = load_fixture("izipizi")
+        catalog = load_fixture()
         items, conflicts = select_voice_menu(catalog, ["Tori Paitan Ramen suggest करो"])
         data = json.loads(voice_menu_json(
             catalog, items, conflicts, include_prices=False, include_demo_feedback=True,
@@ -316,10 +317,10 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
                 self.assertIn("कुणसी डिश", reply)
 
     async def test_quantity_after_named_dish_keeps_context(self):
-        self.assertEqual(await self.run_turn(["Smoky Chicken Ramen", "दो कटोरा"]), ("Smoky Chicken Ramen", 1))
+        self.assertEqual(await self.run_turn(["Tori Paitan Ramen", "दो कटोरा"]), ("Tori Paitan Ramen", 1))
 
     async def test_explicit_recommendation_can_reach_model(self):
-        self.assertEqual(await self.run_turn(["Which dish would you recommend?"]), ("Smoky Chicken Ramen", 1))
+        self.assertEqual(await self.run_turn(["Which dish would you recommend?"]), ("Tori Paitan Ramen", 1))
 
     async def test_declining_chicken_recommends_dishes_from_izipizi(self):
         for phrase in (
@@ -330,7 +331,7 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
         ):
             with self.subTest(phrase=phrase):
                 reply, calls = await self.run_turn(
-                    ["Tori Paitan Ramen है क्या?", phrase], catalog="izipizi",
+                    ["Tori Paitan Ramen है क्या?", phrase],
                 )
                 self.assertEqual(calls, 0)
                 self.assertIn("Spicy Tom Yum Soup Bowl", reply)
@@ -339,7 +340,7 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_declining_chicken_applies_to_a_later_recommendation(self):
         reply, calls = await self.run_turn(
-            ["Main chicken nahi khata hoon.", "Kuch aur recommend karo."], catalog="izipizi",
+            ["Main chicken nahi khata hoon.", "Kuch aur recommend karo."],
         )
         self.assertEqual(calls, 0)
         self.assertIn("Spicy Tom Yum Soup Bowl", reply)
@@ -347,7 +348,7 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
     async def test_another_recommendation_skips_already_suggested_dish(self):
         reply, calls = await self.run_turn(
             ["Main chicken nahi khata hoon. Kuch aur recommend karo.", "कुछ और recommend करो।"],
-            catalog="izipizi", previous_reply="थां Spicy Tom Yum Soup Bowl ले सको सा।",
+            previous_reply="थां Spicy Tom Yum Soup Bowl ले सको सा।",
         )
         self.assertEqual(calls, 0)
         self.assertIn("Sweetcorn and Asparagus Soup", reply)
@@ -356,20 +357,19 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
     async def test_reinstated_chicken_preference_allows_regular_recommendation(self):
         _, calls = await self.run_turn(
             ["Main chicken nahi khata hoon.", "Actually, chicken is fine. What do you recommend?"],
-            catalog="izipizi",
         )
         self.assertEqual(calls, 1)
 
     async def test_wait_followed_by_a_correction_can_reach_model(self):
-        self.assertEqual(await self.run_turn(["Wait, make it three."]), ("Smoky Chicken Ramen", 1))
+        self.assertEqual(await self.run_turn(["Wait, make it three."]), ("Tori Paitan Ramen", 1))
 
     async def test_off_menu_add_cannot_choose_a_substitute(self):
         reply, calls = await self.run_turn(["Can you add a pizza?"], language="en-IN")
         self.assertEqual((reply, calls), ("I couldn't find that dish on the menu.", 0))
 
     async def test_named_menu_item_can_reach_model(self):
-        self.assertEqual(await self.run_turn(["Can you add a chicken ramen?"], language="en-IN"),
-                         ("Smoky Chicken Ramen", 1))
+        self.assertEqual(await self.run_turn(["Can you add a Tori Paitan Ramen?"], language="en-IN"),
+                         ("Tori Paitan Ramen", 1))
 
     async def test_allergy_question_goes_to_staff(self):
         reply, calls = await self.run_turn(["I have a peanut allergy. Is it safe?"], language="en-IN")
@@ -384,7 +384,7 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
         ):
             await entrypoint(SimpleNamespace(room=None))
         session.say.assert_called_once()
-        self.assertIn("welcome", session.say.call_args.args[0])
+        self.assertIn("स्वागत", session.say.call_args.args[0])
 
     async def test_auto_greeting_does_not_trigger_a_fallback_voice(self):
         for greeting in ("Hi!", "राम राम सा।"):

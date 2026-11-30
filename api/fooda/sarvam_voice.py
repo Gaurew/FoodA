@@ -50,10 +50,12 @@ def _post(path: str, *, payload: dict | None = None, body: bytes | None = None, 
 
 
 def complete(messages: list[dict[str, str]], reply_schema: dict) -> str:
-    effort = environ.get("FOODA_SARVAM_REASONING_EFFORT", "medium").strip().lower()
+    model = environ.get("FOODA_BROWSER_LLM_MODEL") or environ.get("FOODA_SARVAM_LLM_MODEL") or "deepseekv4.1-flash-1017"
+    default_effort = "high" if model == "deepseekv4.1-flash-1017" else "medium"
+    effort = environ.get("FOODA_SARVAM_REASONING_EFFORT", "").strip().lower() or default_effort
     data = _post("/v2/chat/completions", payload={
-        "model": environ.get("FOODA_SARVAM_LLM_MODEL", "sarvam-105b"),
-        "messages": messages, "max_tokens": 2048, "temperature": 0.1, "reasoning_effort": effort or "medium",
+        "model": model,
+        "messages": messages, "max_tokens": 2048, "temperature": 0.1, "reasoning_effort": effort,
         "response_format": {"type": "json_schema", "json_schema": {
             "name": "diner_reply", "strict": True, "schema": reply_schema,
         }},
@@ -65,6 +67,26 @@ def complete(messages: list[dict[str, str]], reply_schema: dict) -> str:
         return content
     except (KeyError, IndexError, TypeError) as error:
         raise ProviderError from error
+
+
+def propose_cart_edit(messages: list[dict[str, str]], parameters: dict) -> str | None:
+    model = environ.get("FOODA_BROWSER_LLM_MODEL") or environ.get("FOODA_SARVAM_LLM_MODEL") or "deepseekv4.1-flash-1017"
+    data = _post("/v2/chat/completions", payload={
+        "model": model, "messages": messages, "max_tokens": 1024, "temperature": 0,
+        "tools": [{"type": "function", "function": {
+            "name": "edit_review_cart", "description": "Select the dish for the diner's explicit cart quantity change.",
+            "parameters": parameters,
+        }}],
+    })
+    try:
+        calls = data["choices"][0]["message"].get("tool_calls") or []
+        if len(calls) == 1 and calls[0]["function"]["name"] == "edit_review_cart":
+            arguments = calls[0]["function"]["arguments"]
+            if isinstance(arguments, str):
+                return arguments
+    except (KeyError, IndexError, TypeError, AttributeError) as error:
+        raise ProviderError from error
+    return None
 
 
 def transcribe(audio: bytes, media_type: str) -> tuple[str, str]:

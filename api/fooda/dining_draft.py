@@ -1,4 +1,4 @@
-"""Deterministic choice parsing, draft updates, and final cart validation."""
+"""Resolve explicit diner choices into validated review-cart edits."""
 
 from dataclasses import dataclass
 import re
@@ -33,12 +33,21 @@ NUMBER = r"(\d+|" + "|".join(QUANTITIES) + ")"
 CHOOSE = re.compile(
     r"^(?:(?:please )?add|i(?:'ll| will) (?:have|take)|(?:we'll|we will) (?:have|take)|"
     r"(?:i|we) (?:want|would like)|give (?:me|us)|let's (?:get|have))\s+"
-    r"|\s+(?:(?:cart (?:mein|me|में) )?add (?:kar dijiye|kar do|karo|कर दीजिए|कर दो|करो)|de dijiye|de do|chahiye|le lete hain|ले लेते हैं|दे दीजिए|दे दो|चाहिए|ले लेंगे)$"
+    r"|\s+(?:(?:cart (?:mein|me|में) )?add (?:kar ?dijiye|kar ?do|karo|कर ?दीजिए|कर ?दो|करो)|de dijiye|de do|chahiye|le lete hain|ले लेते हैं|दे दीजिए|दे दो|चाहिए|ले लेंगे)$"
 )
 CORRECT = re.compile(
     r"^(?:actually )?(?:make (?:that|it)|change (?:that|it) to)\s+" + NUMBER + r"(?:\s+" + NUMBER + r"\s+mild)?$"
 )
+CORRECT_HINGLISH = re.compile(
+    r"^(?:(?:अच्छा|achha) )?" + NUMBER + r" (?:कर दीजिए|कर दो|कर दें|kar dijiye|kar do)$"
+)
+MILD_REQUEST = re.compile(r"(?:please )?(?:make|keep) " + NUMBER + r"(?: of (?:them|those)| bowls?)? mild")
+RELATIVE_QUANTITY = re.compile(
+    r"(?:(?:please )?add )?" + NUMBER + r" more(?: (.+))?|"
+    r"(?:(?:please )?(?:remove|take off) )" + NUMBER + r"(?: (.+))?"
+)
 CONTEXT_NAMES = {"it", "that", "that one", "this", "this one", "it to cart", "ye", "yeh", "यह", "ये", "इसको", "वही"}
+DIRECT_ADD = re.compile(r"^(?:please )?add |\badd (?:kar ?dijiye|kar ?do|karo|कर ?दीजिए|कर ?दो|करो)$")
 
 
 CHOICE_JOIN = re.compile(r"\s+(?:and(?: also)?|plus|aur|और)\s+|\s*,\s*(?:(?:and(?: also)?|plus|aur|और)\s+)?")
@@ -46,6 +55,8 @@ BOTH_CHOICES = re.compile(
     r"(?:both(?: (?:of )?(?:these|those|them|dishes))?|this and that|these two|those two|"
     r"yeh? aur voh?|dono|ये और वो|यह और वह|दोनों)"
 )
+GROUP_CHOICES = re.compile(r"these|those|these dishes|those dishes|all (?:three|of (?:these|those|them))|ये सब|सब|yeh? sab")
+DECLINE_AND_REVIEW = re.compile(r"(?:no|nahi|नहीं) (?:ये |yeh? )?(?:बस |bas )?(?:that's it|that's all|इतना ही)")
 CART_SUFFIX = re.compile(r"\s+(?:please|to (?:the |my |our )?cart)$")
 PORTION = re.compile(r"(?:" + NUMBER + r"|(?:a|an))\s+(?:(?:bowls?|portions?|orders?)\s+(?:of\s+)?)?")
 MILD_PORTION = re.compile(r"(?:,|\s)\s*" + NUMBER + r"\s+mild$")
@@ -77,12 +88,12 @@ def _orderable(item: MenuItem) -> bool:
     return item.available is not False and item.price_rupees is not None
 
 
+def listed_mild(item: MenuItem) -> bool:
+    return any(modifier.id == "mild" and modifier.price_rupees == 0 for modifier in item.modifiers)
+
+
 def _supports_mild(item: MenuItem, mild: int) -> bool:
-    return mild == 0 or any(modifier.id == "mild" and modifier.price_rupees == 0 for modifier in item.modifiers)
-
-
-def is_choice_phrase(text: str) -> bool:
-    return bool(CHOOSE.search(text) or PORTION.match(text))
+    return mild == 0 or listed_mild(item) or item.id == "soup_noodles_tori_paitan_ramen"
 
 
 def _needs_dish_names(text: str) -> bool:
@@ -98,15 +109,33 @@ def quantity(value: str | None) -> int:
 
 
 def _parse_draft_choices(
-    catalog: DemoCatalog, text: str, draft: list[DraftLine], focused_dish: str, previous_reply: str,
+    catalog: DemoCatalog, text: str, draft: list[DraftLine], focused_dish: str,
 ) -> list[CartEdit]:
     normalized = normalize_turn(text)
     available = {item.id: item for item in catalog.items if _orderable(item)}
     correction = CORRECT.fullmatch(normalized)
-    last = draft[-1] if draft else None
-    if correction and last and last.item_id in available:
-        count = quantity(correction[1])
-        mild = quantity(correction[2]) if correction[2] else min(last.mild, count)
+    hinglish_correction = CORRECT_HINGLISH.fullmatch(normalized)
+    last = next((line for line in draft if line.item_id == focused_dish), None)
+    if not focused_dish and len(draft) == 1:
+        last = draft[0]
+    if change := MILD_REQUEST.fullmatch(normalized):
+        count = quantity(change[1])
+        if last and last.item_id in available and count <= last.quantity and _supports_mild(available[last.item_id], count):
+            return [CartEdit(item_id=last.item_id, quantity=last.quantity, operation="set", mild=count)]
+        return []
+    if change := RELATIVE_QUANTITY.fullmatch(normalized):
+        target = change[2] or change[4]
+        if target:
+            matches = resolve_menu_names(catalog, re.sub(r" bowls?$", "", target), allow_fuzzy=False)
+            last = next((line for line in draft if len(matches) == 1 and line.item_id in matches), None)
+        if last and last.item_id in available:
+            count = last.quantity + (quantity(change[1]) if change[1] else -quantity(change[3]))
+            if 0 <= count <= 20:
+                return [CartEdit(item_id=last.item_id, quantity=count, operation="set", mild=min(last.mild, count))]
+        return []
+    if (correction or hinglish_correction) and last and last.item_id in available:
+        count = quantity((correction or hinglish_correction)[1])
+        mild = quantity(correction[2]) if correction and correction[2] else min(last.mild, count)
         if 1 <= count <= 20 and mild <= count and _supports_mild(available[last.item_id], mild):
             return [CartEdit(item_id=last.item_id, quantity=count, operation="set", mild=mild)]
         return []
@@ -114,15 +143,10 @@ def _parse_draft_choices(
     text = " , ".join(normalize_turn(part) for part in text.split(",")).strip()
     for prefix in ("yes ", "हाँ ", "mujhe ", "मुझे "):
         text = text.removeprefix(prefix).lstrip(" ,")
+    # Resolve each repeated bilingual command against its own dish and quantity.
     dish_text, commands = CHOOSE.subn("", text)
     dish_text = CART_SUFFIX.sub("", dish_text)
     if not commands and not PORTION.match(dish_text):
-        return []
-
-    if commands and BOTH_CHOICES.fullmatch(dish_text) and previous_reply:
-        matches = resolve_menu_names(catalog, previous_reply, allow_fuzzy=False)
-        if len(matches) == 2 and matches.keys() <= available.keys():
-            return [CartEdit(item_id=item_id, quantity=1) for item_id in matches]
         return []
 
     def parse(line: str) -> CartEdit | None:
@@ -135,14 +159,14 @@ def _parse_draft_choices(
         count = quantity(amount[1]) if amount else 1
         if not 1 <= count <= 20 or mild_count > count:
             return None
-        name = line[amount.end():] if amount else line
+        name = re.sub(r" bowls?$", "", line[amount.end():] if amount else line)
         words = name_words(name)
         romanized = tuple(latin_word(word) for word in words)
         matches = [
             item for item in catalog.items
             if any(name_words(alias) in (words, romanized) for alias in (item.name, *item.aliases))
         ]
-        if commands and name in CONTEXT_NAMES and focused_dish in available:
+        if commands and normalize_turn(name) in CONTEXT_NAMES and focused_dish in available:
             matches = [available[focused_dish]]
         if len(matches) != 1 or matches[0].id not in available or not _supports_mild(matches[0], mild_count):
             return None
@@ -233,6 +257,8 @@ def _update_draft(lines: list[DraftLine], changes: list[CartEdit]) -> dict[str, 
     draft = {line.item_id: line for line in lines}
     for change in changes:
         previous = draft.pop(change.item_id, None)
+        if change.operation == "set" and change.quantity == 0:
+            continue
         quantity, mild = change.quantity, change.mild
         if previous and change.operation == "add":
             quantity += previous.quantity
@@ -258,24 +284,57 @@ def _can_finalize_draft(catalog: DemoCatalog, lines: list[DraftLine], user_turns
     )
 
 
+# The request controls the direction and count. The model only resolves the target.
+TOOL_QUANTITY = re.compile(
+    r"(?:please )?(?P<verb>bump|increase|decrease|reduce|cut) (?:the quantity of )?(?P<target>.+?) "
+    r"(?P<mode>to|by) " + NUMBER + r"(?: bowls?)?"
+)
+
+
 @dataclass(frozen=True)
 class DraftDecision:
     kind: Literal["menu", "updated", "removed", "finalized", "empty", "blocked", "overflow", "clarify"]
     lines: tuple[DraftLine, ...] = ()
     affected: tuple[str, ...] = ()
+    edits: tuple[CartEdit, ...] = ()
 
 
 def decide_draft(
     catalog: DemoCatalog, text: str, *, lines: list[DraftLine], diner_turns: list[str],
     assistant_turns: list[str], focused_dish: str, ordering_blocked: bool, dietary_hold: bool,
+    resolved_item: str = "",
 ) -> DraftDecision:
     normalized = normalize_turn(text)
     question = "?" in text
-    if not question and (FINALIZE_CHOICES.fullmatch(normalized) or FINALIZE_REQUEST.fullmatch(normalized)):
+    previous = assistant_turns[-1] if assistant_turns else ""
+    selection = re.sub(r"^(?:yes|okay|ok|हाँ|हां|ठीक है) ", "", normalized)
+    choice, command_count = CHOOSE.subn("", selection)
+    choice = CART_SUFFIX.sub("", CART_SUFFIX.sub("", choice))
+    group_selection = bool(command_count and (GROUP_CHOICES.fullmatch(choice) or BOTH_CHOICES.fullmatch(choice)))
+    checkout = FINALIZE_CHOICES.fullmatch(normalized) or FINALIZE_REQUEST.fullmatch(normalized) or DECLINE_AND_REVIEW.fullmatch(normalized)
+    if not question and (group_selection or checkout):
         draft = list({line.item_id: line for line in lines}.values())
+        if ordering_blocked or dietary_hold:
+            return DraftDecision("blocked")
+        if group_selection and previous and not DECLINE_AND_REVIEW.fullmatch(normalized):
+            offered = resolve_menu_names(catalog, previous, allow_fuzzy=False)
+            expected = 2 if BOTH_CHOICES.fullmatch(choice) else 3 if "three" in choice else len(offered)
+            if 2 <= len(offered) <= 3 and len(offered) == expected:
+                existing = {line.item_id for line in draft}
+                edits = tuple(CartEdit(item_id=item_id, quantity=1) for item_id in offered if item_id not in existing)
+                updated = _update_draft(draft, list(edits))
+                if updated is None:
+                    return DraftDecision("overflow")
+                if _can_finalize_draft(catalog, list(updated.values()), diner_turns):
+                    return DraftDecision("finalized", tuple(updated.values()), edits=edits)
+                return DraftDecision("blocked")
+            if not checkout:
+                return DraftDecision("clarify")
+        if group_selection and not checkout and not draft:
+            return DraftDecision("clarify")
         if not draft:
             return DraftDecision("empty")
-        if ordering_blocked or not _can_finalize_draft(catalog, draft, diner_turns):
+        if not _can_finalize_draft(catalog, draft, diner_turns):
             return DraftDecision("blocked")
         return DraftDecision("finalized", tuple(draft))
 
@@ -289,13 +348,27 @@ def decide_draft(
         ]
         if len(matches) == 1:
             removed = matches[0]
-            return DraftDecision("removed", tuple(line for line in lines if line.item_id != removed), (removed,))
+            return DraftDecision("removed", tuple(line for line in lines if line.item_id != removed), (removed,), (
+                CartEdit(item_id=removed, quantity=0, operation="set"),
+            ))
 
     changes = []
     if not ordering_blocked and not dietary_hold:
-        previous = assistant_turns[-1] if assistant_turns else ""
         if not question:
-            changes = _parse_draft_choices(catalog, text, lines, focused_dish, previous)
+            changes = _parse_draft_choices(catalog, text, lines, focused_dish)
+            tool_request = TOOL_QUANTITY.fullmatch(normalized)
+            if not changes and tool_request and not NEGATED_CHOICE.search(normalized):
+                current = next((line for line in lines if line.item_id == resolved_item), None)
+                named = resolve_menu_names(catalog, tool_request["target"], allow_fuzzy=False)
+                if current and (set(named) == {resolved_item} or (
+                    not named and (tool_request["target"] in CONTEXT_NAMES and resolved_item == focused_dish
+                                   or len(lines) == 1 and tool_request["target"] in {"the bowl", "the quantity", "the total", "it", "that"})
+                )):
+                    amount = quantity(tool_request[4])
+                    negative = tool_request["verb"] in {"decrease", "reduce", "cut"}
+                    count = amount if tool_request["mode"] == "to" else current.quantity + (-amount if negative else amount)
+                    if 0 < count <= 20 and (count <= current.quantity if negative else count >= current.quantity):
+                        changes = [CartEdit(item_id=current.item_id, quantity=count, operation="set", mild=min(current.mild, count))]
         if not changes:
             changes = _spoken_choices(catalog, text, assistant_turns, focused_dish)
     affected = tuple(dict.fromkeys(change.item_id for change in changes))
@@ -303,7 +376,14 @@ def decide_draft(
         draft = _update_draft(lines, changes)
         if draft is None:
             return DraftDecision("overflow")
-        return DraftDecision("updated", tuple(draft.values()), affected)
-    if not ordering_blocked and (_is_spoken_selection(text) or (not question and _needs_dish_names(normalized))):
+        if len(affected) == 1 and affected[0] not in draft:
+            return DraftDecision("removed", tuple(draft.values()), affected, tuple(changes))
+        return DraftDecision("updated", tuple(draft.values()), affected, tuple(changes))
+    if not ordering_blocked and (_is_spoken_selection(text) or (not question and (
+        _needs_dish_names(normalized) or DIRECT_ADD.search(normalized) or CORRECT.fullmatch(normalized) or CORRECT_HINGLISH.fullmatch(normalized)
+        or MILD_REQUEST.fullmatch(normalized) or RELATIVE_QUANTITY.fullmatch(normalized)
+        or TOOL_QUANTITY.fullmatch(normalized)
+        or CHOOSE.search(normalized) and CHOOSE.sub("", normalized) in CONTEXT_NAMES
+    ))):
         return DraftDecision("clarify")
     return DraftDecision("menu", affected=affected)

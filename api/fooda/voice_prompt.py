@@ -1,10 +1,7 @@
 """Editable instructions for FoodA's spoken responses."""
 
 DINER_ADDRESS = (
-    "In Hindi and Hinglish, speak directly to the diner with respectful आप / aap and matching verbs. "
-    "Say ‘आप ये try कर सकते हैं’ or ‘आप ये try कीजिए’ (aap ye try kijiye). "
-    "Use ‘लीजिए’, ‘बताइए’, and ‘कर लीजिए’ where appropriate. "
-    "Avoid tum, tumhe, tu, karo, sakte ho, and generic sign-offs like ‘enjoy karo’. "
+    "In Hindi and Hinglish, address the diner as आप (aap) with matching polite verbs. "
 )
 
 VOICE_PROMPT = DINER_ADDRESS + "\n\n" + """\
