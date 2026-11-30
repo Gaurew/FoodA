@@ -246,7 +246,6 @@
 .craving-form { display: grid; justify-items: start; gap: 12px; width: 100%; }
 .fooda-demo .craving-form textarea { box-sizing: border-box; width: 100%; min-height: 64px; }
 .craving-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
-.craving-cart { justify-self: start; }
 .fooda-demo .craving-notice { margin: 0; color: var(--muted); font-size: var(--text-small); }
 .craving-result { display: flex; align-items: start; gap: 4px; }
 .craving-result:has(.craving-reply:empty) { display: none; }
@@ -339,3 +338,7 @@
 @container dining-site (max-width: 360px) {
   .menu-category { flex-basis: 100%; }
 }
+
+.craving-transcript { border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.craving-transcript summary { padding-block: 12px; cursor: pointer; }
+.craving-transcript ol { padding-inline-start: 24px; max-height: 20rem; overflow-y: auto; }

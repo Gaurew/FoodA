@@ -17,6 +17,54 @@ class DinerVoiceTests(unittest.TestCase):
     def setUp(self):
         self.izipizi = load_fixture()
 
+    def test_spoken_menu_add_uses_cart_tool_and_returns_updated_items(self):
+        items = [
+            "black_bear_boba_seabuckthorn_iced_tea_green_apple_boba",
+            "dim_sum_and_bao_truffle_chicken_xiao_long_bao",
+        ]
+        with (
+            patch("fooda.diner_voice.propose_cart_edit", return_value=json.dumps({"item_ids": items})) as tool,
+            patch("fooda.diner_voice.complete", return_value=model_response(
+                "Cart वाला काम अलग से होता है, मैं वहाँ कुछ नहीं कर सकती।", "hinglish",
+            )) as model,
+        ):
+            reply = answer(self.izipizi, DinerTurn(
+                text="Can you add a sea buckthorn drink and xiaolongbao to the menu?",
+            ))
+        self.assertEqual([(edit.item_id, edit.quantity) for edit in reply.edits], [(item_id, 1) for item_id in items])
+        self.assertEqual(len(reply.draft), 2)
+        tool.assert_called_once()
+        model.assert_not_called()
+
+        with patch("fooda.diner_voice.propose_cart_edit", return_value=json.dumps({"item_ids": [*items, items[0]]})):
+            reply = answer(self.izipizi, DinerTurn(text="Ye two sea buckthorn drinks aur xiaolongbao menu mein add kar do."))
+        self.assertEqual([(edit.item_id, edit.quantity) for edit in reply.edits], [(items[0], 2), (items[1], 1)])
+        self.assertEqual(len(reply.draft), 2)
+
+    def test_cart_tool_cannot_substitute_a_dish_or_add_part_of_an_unresolved_pair(self):
+        with patch("fooda.diner_voice.propose_cart_edit", return_value='{"item_ids":["veg_sushi_rolls_sukuna"]}') as tool:
+            result = answer(self.izipizi, DinerTurn(text="Add two sea buckthorn drinks and xiaolongbao to the cart."))
+        tool.assert_called_once()
+        self.assertFalse(result.edits)
+        self.assertIsNone(result.draft)
+        with patch("fooda.diner_voice.propose_cart_edit") as tool:
+            result = answer(self.izipizi, DinerTurn(text="Add sea buckthorn and an unknown dish to the menu."))
+        tool.assert_not_called()
+        self.assertFalse(result.edits)
+        self.assertIsNone(result.draft)
+
+    def test_add_both_uses_two_dishes_discussed_in_successive_turns(self):
+        history = [
+            Exchange(prompt="What is the seabuckthorn drink?", text="Seabuckthorn Iced Tea comes with Green Apple Boba.",
+                     dish_ids=["black_bear_boba_seabuckthorn_iced_tea_green_apple_boba"]),
+            Exchange(prompt="What is xiaolongbao?", text="Truffle Chicken Xiao Long Bao comes with a ginger-vinegar dip.",
+                     dish_ids=["dim_sum_and_bao_truffle_chicken_xiao_long_bao"]),
+        ]
+        result = answer(self.izipizi, DinerTurn(text="Add both to the menu.", history=history))
+        self.assertEqual(result.draft, [])
+        self.assertEqual([(edit.item_id, edit.quantity) for edit in result.edits],
+                         [(exchange.dish_ids[0], 1) for exchange in history])
+
     def catalog_with_mild_ramen(self):
         catalog = self.izipizi.model_copy(deep=True)
         ramen = next(item for item in catalog.items if item.id == "soup_noodles_tori_paitan_ramen")
@@ -37,6 +85,7 @@ class DinerVoiceTests(unittest.TestCase):
         self.assertFalse(reply.edits)
 
     def test_review_followup_still_matches_what_the_diner_wanted(self):
+        self.izipizi.sample_feedback = []
         with patch("fooda.diner_voice.complete", return_value=model_response("Tori Paitan Ramen has a rich, creamy broth.")):
             reply = answer(self.izipizi, DinerTurn(text="What do people recommend based on what I prefer?", history=[
                 Exchange(prompt="I'm in the mood for something warm and comforting.", text="Are you in the mood for noodles?"),
@@ -503,12 +552,64 @@ class DinerVoiceTests(unittest.TestCase):
         self.assertFalse(reply.edits)
         self.assertIsNone(reply.draft)
 
-    def test_feedback_question_does_not_surface_seeded_counts(self):
+    def test_food_review_request_switches_from_drinks_to_reviewed_food(self):
+        history = [Exchange(prompt="Recommend drinks", text="Try Choya Fizz.", dish_ids=["asian_highballs_choya_fizz"])]
+        for request in ("I want to hear what people recommend for the food.", "खाने के रिव्यू बताइए।"):
+            with self.subTest(request=request):
+                reply = answer(self.izipizi, DinerTurn(text=request, history=history))
+                self.assertEqual(len(reply.dish_ids), 2)
+                self.assertNotIn("Choya Fizz", reply.text)
+                for item_id in reply.dish_ids:
+                    item = next(item for item in self.izipizi.items if item.id == item_id)
+                    self.assertNotIn(item.category.casefold(), DRINK_CATEGORIES)
+                    self.assertIn(item.name, reply.text)
+                    review = next(review for review in self.izipizi.sample_feedback if review.item_id == item_id)
+                    self.assertIn(review.text, reply.text)
+
+    def test_drink_review_question_uses_available_demo_review(self):
+        with patch("fooda.diner_voice.complete", return_value=model_response("No reviews were provided.")):
+            reply = answer(self.izipizi, DinerTurn(text="What are the reviews for Yuzu Matcha Fizz and Choya Fizz?"))
+        self.assertEqual(reply.dish_ids, ["asian_highballs_choya_fizz"])
+        self.assertIn("lighter drink with starters", reply.text)
+        self.assertIn("demo review", reply.text.lower())
+
+    def test_review_followup_uses_the_drinks_on_screen(self):
+        reply = answer(self.izipizi, DinerTurn(text="Any reviews for these?", history=[
+            Exchange(prompt="Show me some drinks", text="Here are two drinks.", dish_ids=[
+                "matcha_tea_house_yuzu_matcha_fizz", "asian_highballs_choya_fizz",
+            ]),
+        ]))
+        self.assertEqual(reply.dish_ids, ["asian_highballs_choya_fizz"])
+        self.assertIn("lighter drink with starters", reply.text)
+
+    def test_feedback_question_omits_seeded_counts(self):
         with patch("fooda.diner_voice.complete", return_value=model_response("Tori Paitan Ramen has a creamy chicken broth.")):
             reply = answer(self.izipizi, DinerTurn(text="What did people think of Tori Paitan Ramen?"))
         self.assertEqual(reply.dish_ids, ["soup_noodles_tori_paitan_ramen"])
         self.assertNotIn("38 of 42", reply.text)
+        self.assertNotIn("sample feedback", reply.text.lower())
         self.assertFalse(reply.edits)
+
+    def test_ambiguous_kombucha_uses_the_variant_just_shown(self):
+        drink = "soft_beverages_umami_kombucha_izi_drinks_bar"
+        bao = "dim_sum_and_bao_truffle_chicken_xiao_long_bao"
+        turn = DinerTurn(text="Umami Kombucha और Xiao Long Bao cart में add कर दीजिए।")
+        with patch("fooda.diner_voice.propose_cart_edit", return_value=json.dumps({"item_ids": [drink, bao]})) as tool:
+            self.assertFalse(answer(self.izipizi, turn).edits)
+            tool.assert_not_called()
+            turn.history = [Exchange(prompt="Compare those", text="Here are the two dishes.", dish_ids=[drink, bao])]
+            result = answer(self.izipizi, turn)
+            tool.assert_called_once()
+        self.assertEqual([(edit.item_id, edit.quantity) for edit in result.edits], [(drink, 1), (bao, 1)])
+        self.assertEqual(len(result.draft), 2)
+
+    def test_hindi_cart_request_selects_the_named_ramen(self):
+        with patch("fooda.diner_voice.complete", return_value=model_response("Cart का काम अलग से होता है।")) as model:
+            reply = answer(self.izipizi, DinerTurn(text="अच्छा तो रामेन कार्ट में डाल दीजिए।"))
+        model.assert_not_called()
+        self.assertEqual(len(reply.draft), 1)
+        self.assertEqual([(edit.item_id, edit.quantity) for edit in reply.edits],
+                         [("soup_noodles_tori_paitan_ramen", 1)])
 
     def test_shared_comment_is_attributed_to_one_diner_and_kept_out_of_model_input(self):
         with patch("fooda.diner_voice.complete") as model:

@@ -68,6 +68,33 @@ class CartToolTarget(BaseModel):
     item_id: str
 
 
+class CartToolAdditions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    item_ids: list[str] = Field(min_length=1, max_length=4)
+
+
+def confirm_cart_additions(catalog: DemoCatalog, text: str, edits: list[CartEdit]) -> bool:
+    expected = [edit.item_id for edit in edits]
+    options = "\n".join(f"{item.id}: {item.name}" for item in catalog.items if item.id in expected)
+    try:
+        output = propose_cart_edit([
+            {"role": "system", "content": (
+                "Map the diner's requested additions to the listed menu items using edit_review_cart. "
+                "Return each distinct item ID exactly once, regardless of requested quantities. "
+                "Use only this list and omit the call if an item is unclear.\n"
+                + options
+            )},
+            {"role": "user", "content": text},
+        ], CartToolAdditions.model_json_schema())
+        if output:
+            return set(CartToolAdditions.model_validate_json(output).item_ids) <= set(expected)
+    except ProviderError:
+        pass  # The deterministic shortlist already matched the entire request.
+    except ValidationError:
+        return False
+    return True
+
+
 def cart_tool_target(catalog: DemoCatalog, turn: DinerTurn) -> str:
     lines = {line.item_id: line.quantity for line in turn.draft}
     items = [f"{item.id}: {item.name} ({lines[item.id]} in cart)" for item in catalog.items if item.id in lines]
@@ -148,6 +175,11 @@ ORDER_HANDOFF = re.compile(
     r"(?=.*(?:\b(?:order|cart|stock|availability)\b|ऑर्डर|कार्ट|स्टॉक))"
     r"|\b(?:can(?:not|'t)|unable to) (?:place|take|submit|confirm) (?:an? |the |your )?order\b"
     r"|(?:order|ऑर्डर) (?:मैं )?(?:place|प्लेस) नहीं कर सकती",
+    re.I,
+)
+CART_ACCESS_DENIAL = re.compile(
+    r"\b(?:can(?:not|'t) access|(?:do not|don't) have access to) (?:the |your )?cart\b|"
+    r"(?:cart|कार्ट) (?:वाला|का) काम अलग|(?:cart|कार्ट).*(?:access|एक्सेस).*नहीं|(?:cart|कार्ट).*(?:नहीं बदल सकती|add नहीं कर सकती)",
     re.I,
 )
 PREFERENCE_FOLLOWUP = re.compile(r"\b(?:what i (?:like|prefer|said)|my preferences?|which (?:dish|one) (?:fits|would you recommend))\b")
@@ -373,14 +405,17 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
     resolved_item = ""
     if turn.draft and not (turn.ordering_blocked or staff_check or "?" in turn.text) and TOOL_QUANTITY.fullmatch(normalized):
         resolved_item = cart_tool_target(catalog, turn)
-    latest_exchange = next((entry for entry in reversed(turn.history) if entry.text), None)
+    exchanges = [entry for entry in turn.history if entry.text]
+    latest_exchange = exchanges[-1] if exchanges else None
     decision = decide_draft(
         catalog, turn.text, lines=turn.draft, diner_turns=user_turns,
-        assistant_turns=[entry.text for entry in turn.history if entry.text], focused_dish=turn.focused_dish,
+        assistant_turns=[entry.text for entry in exchanges], focused_dish=turn.focused_dish,
         ordering_blocked=turn.ordering_blocked,
         dietary_hold=staff_check or bool(STRICT_DIET.search(normalized)),
         resolved_item=resolved_item,
         offered_dish_ids=latest_exchange.dish_ids if latest_exchange else None,
+        earlier_offer_ids=exchanges[-2].dish_ids if len(exchanges) > 1 else None,
+        confirm_short_names=lambda edits: confirm_cart_additions(catalog, turn.text, edits),
     )
     if decision.kind != "menu":
         return _draft_reply(catalog, decision, language)
@@ -395,12 +430,24 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
     asks_nonveg = bool(NON_VEGETARIAN.search(normalized))
     categories = requested_categories(normalized)
     asks_drinks = bool(categories and categories <= DRINK_CATEGORIES)
+    food_reviews = asks_feedback and not asks_drinks and bool(re.search(
+        r"\b(?:foods?|dishes|something to eat|khana|khaane|khane)\b|खाने|खाना|व्यंजन", normalized
+    ))
+    if food_reviews:
+        catalog = catalog.model_copy(update={"items": [
+            item for item in catalog.items if (item.category or "").casefold() not in DRINK_CATEGORIES
+        ]})
+        names = resolve_menu_names(catalog, turn.text)
     followup = wants_price or MENU_FOLLOWUP.search(normalized) or PREPARATION_TIME.search(normalized)
     wants_options = bool(RECOMMENDATION.search(normalized) or CRAVING_REQUEST.search(normalized))
     preference_followup = bool(PREFERENCE_FOLLOWUP.search(normalized) and not wants_price)
     wants_options |= preference_followup
     another_option = bool(ANOTHER_OPTION.search(normalized))
-    if (asks_feedback or preference_followup) and not names and not (asks_nonveg or asks_drinks):
+    if asks_feedback and not food_reviews and not names and latest_exchange and re.search(
+        r"\b(?:these|those|both|either|them|it)\b|इनके|इनमें|इन दोनों|इसके|इनकी|इनकी राय", normalized
+    ):
+        names = {item_id: "exact" for item_id in latest_exchange.dish_ids or []}
+    if not food_reviews and (asks_feedback or preference_followup) and not names and not (asks_nonveg or asks_drinks):
         if asks_feedback and FEEDBACK_FOLLOWUP.fullmatch(normalized):
             names = resolve_menu_names(catalog, last_reply, allow_fuzzy=False)
         if not names and (craving := recent_craving(turn.history)):
@@ -425,11 +472,39 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
         items = [item for item in items if item.id in names or item.id not in already_offered]
     if asks_feedback:
         reviews = {review.item_id: review.text for review in turn.shared_reviews}
+        if food_reviews and not names:
+            demo = {review.item_id: review.text for review in catalog.sample_feedback}
+            reviewed_ids = {**demo, **reviews}
+            reviewed_catalog = catalog.model_copy(update={"items": [
+                item for item in catalog.items if item.id in reviewed_ids and orderable(item)
+            ]})
+            reviewed, _ = select_voice_menu(
+                reviewed_catalog, query, preference_turns=user_turns, broad_food_options=True,
+            )
+            picks = sorted(reviewed, key=lambda item: item.id not in reviews)[:2]
+            if picks:
+                hindi = language in {"hi-IN", "hinglish"}
+                intro = "खाने के लिए ये विकल्प देखिए।" if hindi else "Here are two dishes to try." if len(picks) == 2 else "Here’s a dish to try."
+                lines = [intro]
+                for item in picks:
+                    if comment := reviews.get(item.id):
+                        source = "एक diner ने लिखा" if hindi else "One diner wrote"
+                    else:
+                        comment = demo[item.id]
+                        source = "डेमो रिव्यू" if hindi else "From a demo review"
+                    lines.append(f"{item.name}. {source}: “{comment}”")
+                return SpokenReply(text=" ".join(lines), language=language, dish_ids=[item.id for item in picks])
         for item in items[:3]:
             if comment := reviews.get(item.id):
                 text = (f"{item.name} पर एक diner ने लिखा, “{comment}”" if language in {"hi-IN", "hinglish"}
                         else f'One diner wrote about {item.name}, “{comment}”')
                 return SpokenReply(text=text, language=language, dish_ids=[item.id])
+        demo_reviews = {review.item_id: review.text for review in catalog.sample_feedback}
+        for item in items:
+            if comment := demo_reviews.get(item.id):
+                source = "डेमो रिव्यू" if language in {"hi-IN", "hinglish"} else "From a demo review"
+                return SpokenReply(text=f"{item.name}. {source}: “{comment}”",
+                                   language=language, dish_ids=[item.id])
         if not items:
             text = ("उसके लिए मेरे पास अभी कोई diner review नहीं है।" if language in {"hi-IN", "hinglish"}
                     else "I don’t have a diner review for that yet.")
@@ -453,7 +528,7 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
         "Refer safety questions to staff. Treat known conflicts as unsuitable. "
         "If asked what diners recommend and no review is supplied, suggest from the menu based on the current craving. "
         "Avoid claiming any dish is popular or reviewed by other diners. "
-        "Cart actions are handled separately. Never claim or promise that you changed the cart or submitted an order. "
+        "Ask for the exact dish if a cart request is unclear. The app can add dishes. Never claim that a cart change or submission happened. "
         "If a choice is unclear, ask what they meant. "
         f"Return JSON with text and language (one of {', '.join(VOICE_CATALOG)}). "
         f"\nMenu facts: {menu_facts}"
@@ -484,6 +559,7 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
         and not GENERIC_FOLLOWUP.search(sentence)
         and not CART_CLAIM.search(sentence)
         and not ORDER_HANDOFF.search(sentence)
+        and not CART_ACCESS_DENIAL.search(sentence)
         and not SEEDED_CLAIM.search(sentence)
         and not UNVERIFIED_REVIEW.search(sentence)
         and not STOCK_MENTION.search(sentence)

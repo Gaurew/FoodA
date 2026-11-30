@@ -35,7 +35,7 @@ VOICE_CATALOG = {
     "ml-IN": VoiceProfile("Malayalam", "ml-IN", "simran_enhi_customer", "Malayalam", "Kochi, Thiruvananthapuram"),
     "od-IN": VoiceProfile("Odia", "od-IN", "simran_enhi_customer", "Oriya", "Bhubaneswar, Cuttack"),
 }
-MENU_KEYTERMS = ["dim sum", "bao", "ramen", "udon", "Tom Yum", "edamame", "soju", "whisky"]
+MENU_KEYTERMS = ["dim sum", "bao", "xiao long bao", "sea buckthorn", "ramen", "udon", "Tom Yum", "edamame", "soju", "whisky"]
 DEFAULT_LANGUAGE = "en-IN"
 SCRIPT_LANGUAGES = {
     profile.script.upper(): code for code, profile in VOICE_CATALOG.items()

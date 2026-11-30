@@ -1,7 +1,8 @@
 """Resolve explicit diner choices into validated review-cart edits."""
 
-from dataclasses import dataclass
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -32,21 +33,21 @@ QUANTITIES = dict(zip(
 NUMBER = r"(\d+|" + "|".join(QUANTITIES) + ")"
 CHOOSE = re.compile(
     r"^(?:(?:please )?add|i(?:'ll| will) (?:have|take)|(?:we'll|we will) (?:have|take)|"
-    r"(?:i|we) (?:want|would like)(?: to order)?|give (?:me|us)|let's (?:get|have|order))\s+"
-    r"|\s+(?:(?:cart (?:mein|me|में) )?add (?:kar ?dijiye|kar ?do|karo|कर ?दीजिए|कर ?दो|करो)|de dijiye|de do|chahiye|le lete hain|ले लेते हैं|दे दीजिए|दे दो|चाहिए|ले लेंगे)$"
+    r"(?:i|we) (?:want|would like)(?: to (?:order|have))?|give (?:me|us)|let's (?:get|have|order))\s+"
+    r"|\s+(?:(?:(?:cart|menu|कार्ट|मेनू|मेन्यू) (?:mein|me|में) )?add (?:kar ?dijiye|kar ?do|karo|कर ?दीजिए|कर ?दो|करो)|de dijiye|de do|chahiye|le lete hain|ले लेते हैं|दे दीजिए|दे दो|चाहिए|ले लेंगे)$"
 )
 CORRECT = re.compile(
     r"^(?:actually )?(?:make (?:that|it)|change (?:that|it) to)\s+" + NUMBER + r"(?:\s+" + NUMBER + r"\s+mild)?$"
 )
 CORRECT_HINGLISH = re.compile(
-    r"^(?:(?:अच्छा|achha) )?" + NUMBER + r" (?:कर दीजिए|कर दो|कर दें|kar dijiye|kar do)$"
+    r"^(?:(?:अच्छा|achha|ठीक है|okay) )?" + NUMBER + r" (?:कर दीजिए|कर दो|कर दें|kar dijiye|kar do)$"
 )
 MILD_REQUEST = re.compile(r"(?:please )?(?:make|keep) " + NUMBER + r"(?: of (?:them|those)| bowls?)? mild")
 RELATIVE_QUANTITY = re.compile(
     r"(?:(?:please )?add )?" + NUMBER + r" more(?: (.+))?|"
     r"(?:(?:please )?(?:remove|take off) )" + NUMBER + r"(?: (.+))?"
 )
-CONTEXT_NAMES = {"it", "that", "that one", "this", "this one", "it to cart", "ye", "yeh", "यह", "ये", "इसको", "वही"}
+CONTEXT_NAMES = {"it", "that", "that one", "this", "this one", "it to cart", "ye", "yeh", "यह", "ये", "इसको", "इसे", "उसको", "उसे", "वही"}
 DIRECT_ADD = re.compile(r"^(?:please )?add |\badd (?:kar ?dijiye|kar ?do|karo|कर ?दीजिए|कर ?दो|करो)$")
 
 
@@ -55,9 +56,16 @@ BOTH_CHOICES = re.compile(
     r"(?:both(?: (?:of )?(?:these|those|them|dishes))?|this and that|these two|those two|"
     r"yeh? aur voh?|dono|ये और वो|यह और वह|दोनों)"
 )
-GROUP_CHOICES = re.compile(r"these|those|these dishes|those dishes|all (?:three|of (?:these|those|them))|ये सब|सब|yeh? sab")
+GROUP_CHOICES = re.compile(r"these|those|them|these dishes|those dishes|all (?:three|of (?:these|those|them))|ये सब|इनको|इन्हें|इन दोनों को|सब|yeh? sab")
 DECLINE_AND_REVIEW = re.compile(r"(?:no|nahi|नहीं) (?:ये |yeh? )?(?:बस |bas )?(?:that's it|that's all|इतना ही)")
 CART_SUFFIX = re.compile(r"\s+(?:please|to (?:the |my |our )?cart)$")
+ADD_DESTINATION = re.compile(r"\s+(?:to|in) (?:the |my |our )?(?:cart|menu)$")
+ADD_PREFIX = re.compile(r"^(?P<polite>(?:can|could|would) you )?(?:please )?add ")
+ADD_HINGLISH = re.compile(
+    r"\s+(?P<destination>(?:cart|menu|कार्ट|मेनू|मेन्यू) (?:mein|me|में) )?"
+    r"(?:(?:add|ऐड|एड) (?:kar ?dijiye|kar ?do|karo|कर ?दीजिए|कर ?दीजिये|कर ?दो|करो|कर दें|करते हैं|कर लेते हैं)|"
+    r"(?:डाल|जोड़|जोड़) (?:दीजिए|दें|दो))$"
+)
 PORTION = re.compile(r"(?:" + NUMBER + r"|(?:a|an))\s+(?:(?:bowls?|portions?|orders?)\s+(?:of\s+)?)?")
 MILD_PORTION = re.compile(r"(?:,|\s)\s*" + NUMBER + r"\s+mild$")
 
@@ -106,6 +114,53 @@ def quantity(value: str | None) -> int:
     if value is None:
         return 1
     return int(value) if value.isdecimal() else QUANTITIES[value]
+
+
+def _explicit_add(selection: str, question: bool) -> str | None:
+    selection = selection.removesuffix(" please")
+    if (prefix := ADD_PREFIX.match(selection)) and (not question or prefix["polite"]):
+        return ADD_DESTINATION.sub("", selection[prefix.end():])
+    if not question and (suffix := ADD_HINGLISH.search(selection)):
+        return selection[:suffix.start()]
+    return None
+
+
+def _contains_compact_name(item: MenuItem, compact: str) -> bool:
+    words = name_words(item.name)
+    return any(
+        "".join(words[start:end]) == compact
+        for start in range(len(words))
+        for end in range(start + 1, len(words) + 1)
+    )
+
+
+def _short_name_edits(catalog: DemoCatalog, target: str, offered_ids: list[str]) -> list[CartEdit]:
+    parts = CHOICE_JOIN.split(target)
+    if len(parts) > 4 or NEGATED_CHOICE.search(target):
+        return []
+    edits = []
+    for part in parts:
+        part = ADD_PREFIX.sub("", part)
+        part = re.sub(r"^(?:the|this|that|yeh?|ये|यह|वो) ", "", part)
+        portion = PORTION.match(part)
+        count = quantity(portion[1]) if portion else 1
+        name = part[portion.end():] if portion else part
+        words = name_words(re.sub(r" (?:drinks?|dish(?:es)?|bowls?)$", "", name))
+        romanized = tuple(latin_word(word) for word in words)
+        compact = "".join(romanized)
+        if not 1 <= count <= 20 or len(compact) < 6:
+            return []
+        exact = [
+            item for item in catalog.items
+            if any(name_words(alias) in (words, romanized) for alias in (item.name, *item.aliases))
+        ]
+        matches = exact or [item for item in catalog.items if _contains_compact_name(item, compact)]
+        if len(matches) > 1:
+            matches = [item for item in matches if item.id in offered_ids]
+        if len(matches) != 1 or not orderable(matches[0]):
+            return []
+        edits.append(CartEdit(item_id=matches[0].id, quantity=count))
+    return edits
 
 
 def _parse_draft_choices(
@@ -270,7 +325,7 @@ def _update_draft(lines: list[DraftLine], changes: list[CartEdit]) -> dict[str, 
 
 
 def _draft_matches_preferences(catalog: DemoCatalog, item_id: str, user_turns: list[str]) -> bool:
-    compatible, _ = select_voice_menu(catalog, user_turns, name_matches={item_id: "exact"})
+    compatible, _ = select_voice_menu(catalog, user_turns, name_matches={item_id: "exact"}, for_cart=True)
     return any(item.id == item_id for item in compatible)
 
 
@@ -303,16 +358,19 @@ def decide_draft(
     catalog: DemoCatalog, text: str, *, lines: list[DraftLine], diner_turns: list[str],
     assistant_turns: list[str], focused_dish: str, ordering_blocked: bool, dietary_hold: bool,
     resolved_item: str = "", offered_dish_ids: list[str] | None = None,
+    earlier_offer_ids: list[str] | None = None,
+    confirm_short_names: Callable[[list[CartEdit]], bool] | None = None,
 ) -> DraftDecision:
     normalized = normalize_turn(text)
     question = "?" in text
     previous = assistant_turns[-1] if assistant_turns else ""
-    selection = re.sub(r"^(?:yes|okay|ok|हाँ|हां|ठीक है) ", "", normalized)
-    choice, command_count = CHOOSE.subn("", selection)
+    selection = re.sub(r"^(?:yes|okay|ok|हाँ|हां|ठीक है|अच्छा|achha|ठीक है|okay)(?: तो| to)? ", "", normalized)
+    explicit_add = _explicit_add(selection, question)
+    choice, command_count = (explicit_add, 1) if explicit_add else CHOOSE.subn("", selection)
     choice = CART_SUFFIX.sub("", CART_SUFFIX.sub("", choice))
     group_selection = bool(command_count and (GROUP_CHOICES.fullmatch(choice) or BOTH_CHOICES.fullmatch(choice)))
     checkout = FINALIZE_CHOICES.fullmatch(normalized) or FINALIZE_REQUEST.fullmatch(normalized) or DECLINE_AND_REVIEW.fullmatch(normalized)
-    if not question and (group_selection or checkout):
+    if (not question or explicit_add) and (group_selection or checkout):
         draft = list({line.item_id: line for line in lines}.values())
         if ordering_blocked or dietary_hold:
             return DraftDecision("blocked")
@@ -321,6 +379,8 @@ def decide_draft(
             offered = list(dict.fromkeys(offered_dish_ids)) if offered_dish_ids is not None else list(
                 resolve_menu_names(catalog, previous, allow_fuzzy=False)
             )
+            if BOTH_CHOICES.fullmatch(choice) and len(offered) == 1 and earlier_offer_ids and len(earlier_offer_ids) == 1:
+                offered = list(dict.fromkeys(earlier_offer_ids + offered))
             expected = 2 if BOTH_CHOICES.fullmatch(choice) else 3 if "three" in choice else len(offered)
             minimum = 2 if group_selection else 1
             if minimum <= len(offered) <= 3 and len(offered) == expected:
@@ -356,7 +416,11 @@ def decide_draft(
                 CartEdit(item_id=removed, quantity=0, operation="set"),
             ))
 
+    if explicit_add and (ordering_blocked or dietary_hold):
+        return DraftDecision("blocked")
+
     changes = []
+    shortened_names = False
     if not ordering_blocked and not dietary_hold:
         if not question:
             changes = _parse_draft_choices(catalog, text, lines, focused_dish)
@@ -375,6 +439,11 @@ def decide_draft(
                         changes = [CartEdit(item_id=current.item_id, quantity=count, operation="set", mild=min(current.mild, count))]
         if not changes:
             changes = _spoken_choices(catalog, text, assistant_turns, focused_dish)
+        if not changes and explicit_add:
+            changes = _parse_draft_choices(catalog, "add " + choice, lines, focused_dish)
+        if not changes and command_count and (explicit_add or not question):
+            changes = _short_name_edits(catalog, choice, offered_dish_ids or [])
+            shortened_names = bool(changes)
     affected = tuple(dict.fromkeys(change.item_id for change in changes))
     if changes and all(_draft_matches_preferences(catalog, item_id, diner_turns) for item_id in affected):
         draft = _update_draft(lines, changes)
@@ -382,8 +451,10 @@ def decide_draft(
             return DraftDecision("overflow")
         if len(affected) == 1 and affected[0] not in draft:
             return DraftDecision("removed", tuple(draft.values()), affected, tuple(changes))
+        if shortened_names and confirm_short_names and not confirm_short_names(changes):
+            return DraftDecision("clarify")
         return DraftDecision("updated", tuple(draft.values()), affected, tuple(changes))
-    if not ordering_blocked and (_is_spoken_selection(text) or (not question and (
+    if not ordering_blocked and (explicit_add or _is_spoken_selection(text) or (not question and (
         _needs_dish_names(normalized) or DIRECT_ADD.search(normalized) or CORRECT.fullmatch(normalized) or CORRECT_HINGLISH.fullmatch(normalized)
         or MILD_REQUEST.fullmatch(normalized) or RELATIVE_QUANTITY.fullmatch(normalized)
         or TOOL_QUANTITY.fullmatch(normalized)

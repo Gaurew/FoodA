@@ -109,6 +109,7 @@ def select_voice_menu(
     *, name_matches: dict[str, str] | None = None,
     preference_turns: list[str] | None = None,
     broad_food_options: bool = False,
+    for_cart: bool = False,
 ) -> tuple[list[MenuItem], list[dict[str, str]]]:
     normalized_turns = [normalize_turn(turn) for turn in user_turns]
     latest = normalized_turns[-1] if normalized_turns else ""
@@ -146,7 +147,7 @@ def select_voice_menu(
     drink_request = bool(current_category and current_category <= DRINK_CATEGORIES)
     if non_vegetarian and name_matches and all(match == "fuzzy" for match in name_matches.values()):
         name_matches = {}
-    if drink_request and name_matches:
+    if not for_cart and drink_request and name_matches:
         name_matches = {item.id: name_matches[item.id] for item in catalog.items if item.id in name_matches
                         and (item.category or "").casefold() in DRINK_CATEGORIES}
     conflicts: list[dict[str, str]] = []
@@ -159,7 +160,7 @@ def select_voice_menu(
         if not name_matches and item.available is False:
             continue
         category = (item.category or "").casefold()
-        if non_vegetarian and not drink_request and (category in DRINK_CATEGORIES
+        if not for_cart and non_vegetarian and not drink_request and (category in DRINK_CATEGORIES
             or category == "izi deals" or VEGETARIAN_LABELS.intersection(item.attributes)
             or not (category.startswith("non veg") or MEAT_OR_SEAFOOD.search(" ".join((item.name, *item.ingredients))))):
             continue

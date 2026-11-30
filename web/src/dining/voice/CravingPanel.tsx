@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ShoppingBag, Square, Volume2 } from 'lucide-react'
+import { Mic, MicOff, Volume2 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { answerCraving } from '../craving'
 import { transcribeRecording, voiceRequest, type CartEdit, type DraftLine, type SharedComment, type SpokenReply } from './voiceApi'
 import type { Dish } from '../menuPresentation'
-import { VoiceWave } from '../VoiceWave'
 import { listenForTurns, type PlayInterruptibly } from './voiceCapture'
 
 export type CravingTurn = {
@@ -136,16 +135,14 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
     }
   }
 
-  function stopConversation() {
+  function muteMicrophone() {
     conversation.current?.abort()
     conversation.current = null
-    stopPlayback()
     setState('idle')
   }
 
   async function startConversation(greet = false) {
     if (conversation.current || typedPending) return
-    stopPlayback()
     setNotice('')
     const controller = new AbortController()
     conversation.current = controller
@@ -161,7 +158,7 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
         (audio, playInterruptibly) => handleUtterance.current(audio, controller.signal, playInterruptibly),
         () => {
           if (controller.signal.aborted) return
-          stopConversation()
+          muteMicrophone()
           setTyping(true)
           setNotice('The microphone disconnected. Start again or type below.')
         },
@@ -171,7 +168,7 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
       )
     } catch {
       if (controller.signal.aborted) return
-      stopConversation()
+      muteMicrophone()
       setTyping(true)
       setNotice('The microphone is unavailable. You can type below.')
     }
@@ -200,7 +197,7 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
 
   function toggleVoice() {
     if (hosted) {
-      if (conversation.current) stopConversation()
+      if (conversation.current) muteMicrophone()
       else void startConversation(!welcomePlayed && !turns.length)
     } else {
       if (demoActive) {
@@ -302,10 +299,10 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
   }
 
   const recordingNow = voiceActive || demoActive
-  const micLabel = hosted ? voiceActive ? 'Stop voice conversation' : 'Start voice conversation'
+  const micLabel = hosted ? voiceActive ? 'Mute microphone' : 'Unmute microphone'
     : demoActive ? 'Finish sample voice turn' : 'Start sample voice turn'
   const status = hosted ? {
-    idle: typedPending ? 'Replying…' : 'Start voice',
+    idle: typedPending ? 'Replying…' : 'Mic muted',
     greeting: 'Saying hello…',
     starting: 'Starting…',
     listening: 'Listening…',
@@ -320,13 +317,13 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
         <h1 id="craving-title">What are you craving?</h1>
         <div className="craving-voice-controls">
           <Button className="craving-toggle" aria-label={micLabel} aria-pressed={recordingNow} disabled={typedPending} onClick={toggleVoice}>
-            {recordingNow ? <Square size={13} fill="currentColor" aria-hidden="true" /> : <VoiceWave />}
-            <span aria-hidden="true">{status}</span>
+            {recordingNow ? <Mic size={18} aria-hidden="true" /> : <MicOff size={18} aria-hidden="true" />}
+            {!hosted && <span aria-hidden="true">{status}</span>}
           </Button>
-          <span className="fooda-sr" role="status">{status}</span>
+          <span role="status">{status}</span>
           {(!typing || voiceActive) && <Button variant="outline" onClick={() => {
             setDemoActive(false)
-            if (voiceActive) stopConversation()
+            if (voiceActive) muteMicrophone()
             setTyping(true)
           }}>Type instead</Button>}
         </div>
@@ -340,9 +337,6 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
         <Button type="submit" disabled={busy || demoActive || !intent.trim()}>Ask Chulbuly</Button>
       </form>}
     </div>
-    {cartCount > 0 && <Button className="craving-cart" variant="outline" onClick={onReviewCart}>
-      <ShoppingBag size={17} aria-hidden="true" /> Review cart · {cartCount} {cartCount === 1 ? 'item' : 'items'}
-    </Button>}
     {!latest && !recordingNow && <div className="craving-suggestions" role="group" aria-label="Suggested questions">
       {['Something crispy and vegetarian', 'What’s in the chicken ramen?'].map(suggestion =>
         <Button variant="outline" key={suggestion} disabled={busy || demoActive} onClick={() => void send(suggestion)}>{suggestion}</Button>)}
@@ -355,5 +349,14 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
       </Button>}
     </div>
     {!!latest?.dishes.length && <div className="fooda-menu">{latest.dishes.map(renderDish)}</div>}
+    {turns.length > 0 && <details className="craving-transcript">
+      <summary>Transcript</summary>
+      <ol>
+        {turns.map((turn, index) => <li key={index}>
+          <p><strong>You</strong> {turn.prompt}</p>
+          <p><strong>Chulbuly</strong> {turn.reply.text}</p>
+        </li>)}
+      </ol>
+    </details>}
   </section>
 }

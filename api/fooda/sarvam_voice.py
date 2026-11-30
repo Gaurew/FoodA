@@ -74,7 +74,7 @@ def propose_cart_edit(messages: list[dict[str, str]], parameters: dict) -> str |
     data = _post("/v2/chat/completions", payload={
         "model": model, "messages": messages, "max_tokens": 1024, "temperature": 0,
         "tools": [{"type": "function", "function": {
-            "name": "edit_review_cart", "description": "Select the dish for the diner's explicit cart quantity change.",
+            "name": "edit_review_cart", "description": "Identify the menu items for the diner's explicit cart edit.",
             "parameters": parameters,
         }}],
     })
