@@ -65,6 +65,29 @@ class DinerVoiceTests(unittest.TestCase):
                          [(item_id, 1) for item_id in history[0].dish_ids])
         self.assertEqual(reply.draft, [])
 
+        existing = answer(self.izipizi, DinerTurn(text="Two Spicy Chicken Wonton")).draft
+        review = answer(self.izipizi, DinerTurn(text="ये order place कर दीजिए।", history=history, draft=existing))
+        self.assertEqual(review.draft, [])
+        self.assertEqual(review.dish_ids, ["dim_sum_and_bao_spicy_chicken_wonton"])
+        self.assertFalse(review.edits)
+
+        history[0].dish_ids = []
+        no_offer = answer(self.izipizi, DinerTurn(text="Let’s place this order.", history=history))
+        self.assertIsNone(no_offer.draft)
+        self.assertFalse(no_offer.edits)
+
+    def test_checkout_leaves_cart_unchanged_when_one_displayed_item_is_unavailable(self):
+        catalog = self.izipizi.model_copy(deep=True)
+        wonton = next(item for item in catalog.items if item.id == "dim_sum_and_bao_spicy_chicken_wonton")
+        wonton.available = False
+        reply = answer(catalog, DinerTurn(text="Let’s place this order.", history=[Exchange(
+            prompt="Something spicy", text="Spicy Chicken Wonton or Sukuna.",
+            dish_ids=[wonton.id, "veg_sushi_rolls_sukuna"],
+        )]))
+        self.assertIsNone(reply.draft)
+        self.assertFalse(reply.edits)
+        self.assertIn("instead", reply.text)
+
     def test_stock_question_for_orderable_item_keeps_selection_in_the_app(self):
         with patch("fooda.diner_voice.complete", return_value=model_response(
             "I can’t confirm stock for Sukuna. Please ask staff to place the order.",
