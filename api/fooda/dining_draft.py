@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from .catalog import DemoCatalog, MenuItem
 from .voice_menu import select_voice_menu
 from .voice_menu_names import contains, latin_word, name_words, resolve_menu_names
-from .voice_turns import FINALIZE_REQUEST, normalize_turn
+from .voice_turns import FINALIZE_REQUEST, ORDER_PLACEMENT, normalize_turn
 
 
 class DraftLine(BaseModel):
@@ -32,7 +32,7 @@ QUANTITIES = dict(zip(
 NUMBER = r"(\d+|" + "|".join(QUANTITIES) + ")"
 CHOOSE = re.compile(
     r"^(?:(?:please )?add|i(?:'ll| will) (?:have|take)|(?:we'll|we will) (?:have|take)|"
-    r"(?:i|we) (?:want|would like)|give (?:me|us)|let's (?:get|have))\s+"
+    r"(?:i|we) (?:want|would like)(?: to order)?|give (?:me|us)|let's (?:get|have|order))\s+"
     r"|\s+(?:(?:cart (?:mein|me|में) )?add (?:kar ?dijiye|kar ?do|karo|कर ?दीजिए|कर ?दो|करो)|de dijiye|de do|chahiye|le lete hain|ले लेते हैं|दे दीजिए|दे दो|चाहिए|ले लेंगे)$"
 )
 CORRECT = re.compile(
@@ -84,7 +84,7 @@ FINALIZE_CHOICES = re.compile(
 REMOVE_CHOICE = re.compile(r"^(?:actually )?(?:remove|skip|drop|forget) (?:the )?(.+?)(?: please)?$")
 
 
-def _orderable(item: MenuItem) -> bool:
+def orderable(item: MenuItem) -> bool:
     return item.available is not False and item.price_rupees is not None
 
 
@@ -112,7 +112,7 @@ def _parse_draft_choices(
     catalog: DemoCatalog, text: str, draft: list[DraftLine], focused_dish: str,
 ) -> list[CartEdit]:
     normalized = normalize_turn(text)
-    available = {item.id: item for item in catalog.items if _orderable(item)}
+    available = {item.id: item for item in catalog.items if orderable(item)}
     correction = CORRECT.fullmatch(normalized)
     hinglish_correction = CORRECT_HINGLISH.fullmatch(normalized)
     last = next((line for line in draft if line.item_id == focused_dish), None)
@@ -238,7 +238,7 @@ def _spoken_choices(catalog: DemoCatalog, text: str, history: list[str], focused
                 items = [item] if (item := recent or focus) else []
             elif CHICKEN_REFERENCE.fullmatch(target):
                 items = [item] if (item := recent or focus) and "chicken" in name_words(item.name) else []
-        if len(items) != 1 or not _orderable(items[0]):
+        if len(items) != 1 or not orderable(items[0]):
             return []
         amounts = re.findall(r"(?:^|\s)" + NUMBER + r"(?=\s|$)", target)
         count = quantity(amounts[-1]) if amounts else 1
@@ -278,7 +278,7 @@ def _can_finalize_draft(catalog: DemoCatalog, lines: list[DraftLine], user_turns
     by_id = {item.id: item for item in catalog.items}
     return all(
         (item := by_id.get(line.item_id)) is not None
-        and _orderable(item) and line.mild <= line.quantity and _supports_mild(item, line.mild)
+        and orderable(item) and line.mild <= line.quantity and _supports_mild(item, line.mild)
         and _draft_matches_preferences(catalog, line.item_id, user_turns)
         for line in lines
     )
@@ -293,7 +293,7 @@ TOOL_QUANTITY = re.compile(
 
 @dataclass(frozen=True)
 class DraftDecision:
-    kind: Literal["menu", "updated", "removed", "finalized", "empty", "blocked", "overflow", "clarify"]
+    kind: Literal["menu", "updated", "removed", "finalized", "empty", "blocked", "unavailable", "overflow", "clarify"]
     lines: tuple[DraftLine, ...] = ()
     affected: tuple[str, ...] = ()
     edits: tuple[CartEdit, ...] = ()
@@ -302,7 +302,7 @@ class DraftDecision:
 def decide_draft(
     catalog: DemoCatalog, text: str, *, lines: list[DraftLine], diner_turns: list[str],
     assistant_turns: list[str], focused_dish: str, ordering_blocked: bool, dietary_hold: bool,
-    resolved_item: str = "",
+    resolved_item: str = "", offered_dish_ids: list[str] | None = None,
 ) -> DraftDecision:
     normalized = normalize_turn(text)
     question = "?" in text
@@ -316,10 +316,14 @@ def decide_draft(
         draft = list({line.item_id: line for line in lines}.values())
         if ordering_blocked or dietary_hold:
             return DraftDecision("blocked")
-        if group_selection and previous and not DECLINE_AND_REVIEW.fullmatch(normalized):
-            offered = resolve_menu_names(catalog, previous, allow_fuzzy=False)
+        use_offer = group_selection or (not draft and ORDER_PLACEMENT.fullmatch(normalized))
+        if use_offer:
+            offered = list(dict.fromkeys(offered_dish_ids)) if offered_dish_ids is not None else list(
+                resolve_menu_names(catalog, previous, allow_fuzzy=False)
+            )
             expected = 2 if BOTH_CHOICES.fullmatch(choice) else 3 if "three" in choice else len(offered)
-            if 2 <= len(offered) <= 3 and len(offered) == expected:
+            minimum = 2 if group_selection else 1
+            if minimum <= len(offered) <= 3 and len(offered) == expected:
                 existing = {line.item_id for line in draft}
                 edits = tuple(CartEdit(item_id=item_id, quantity=1) for item_id in offered if item_id not in existing)
                 updated = _update_draft(draft, list(edits))
@@ -327,7 +331,7 @@ def decide_draft(
                     return DraftDecision("overflow")
                 if _can_finalize_draft(catalog, list(updated.values()), diner_turns):
                     return DraftDecision("finalized", tuple(updated.values()), edits=edits)
-                return DraftDecision("blocked")
+                return DraftDecision("unavailable")
             if not checkout:
                 return DraftDecision("clarify")
         if group_selection and not checkout and not draft:
@@ -335,7 +339,7 @@ def decide_draft(
         if not draft:
             return DraftDecision("empty")
         if not _can_finalize_draft(catalog, draft, diner_turns):
-            return DraftDecision("blocked")
+            return DraftDecision("unavailable")
         return DraftDecision("finalized", tuple(draft))
 
     remove = REMOVE_CHOICE.fullmatch(normalized)

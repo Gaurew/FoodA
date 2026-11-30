@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
 
 from .catalog import DemoCatalog, MenuItem
-from .dining_draft import TOOL_QUANTITY, CartEdit, DraftDecision, DraftLine, decide_draft, listed_mild
+from .dining_draft import TOOL_QUANTITY, CartEdit, DraftDecision, DraftLine, decide_draft, listed_mild, orderable
 from .sarvam_voice import ProviderError, complete, propose_cart_edit, synthesize
 from .voice_languages import VOICE_CATALOG, detect_opening_language, is_short_opening
 from .voice_menu import DRINK_CATEGORIES, MENU_OVERVIEW, NON_VEGETARIAN, requested_categories, select_voice_menu, voice_menu_json
@@ -142,7 +142,14 @@ RECAP = re.compile(
     r"(?:kya kya|kya) order kiya)\b|सारांश|क्या क्या (?:ऑर्डर|order)|अब तक .{0,25}(?:बात|ऑर्डर|चुना)"
 )
 AVAILABILITY = re.compile(r"\b(?:available|sold out|in stock|out of stock|availability)\b|स्टॉक|अभी मिलेगा")
-UNASKED_STOCK = re.compile(r"\b(?:stock|availability)\b|स्टॉक|available है या नहीं", re.I)
+STOCK_MENTION = re.compile(r"\b(?:stock|availability|sold out)\b|स्टॉक|available है या नहीं", re.I)
+ORDER_HANDOFF = re.compile(
+    r"(?=.*(?:\b(?:staff|waiter|server)\b|स्टाफ|वेटर))"
+    r"(?=.*(?:\b(?:order|cart|stock|availability)\b|ऑर्डर|कार्ट|स्टॉक))"
+    r"|\b(?:can(?:not|'t)|unable to) (?:place|take|submit|confirm) (?:an? |the |your )?order\b"
+    r"|(?:order|ऑर्डर) (?:मैं )?(?:place|प्लेस) नहीं कर सकती",
+    re.I,
+)
 PREFERENCE_FOLLOWUP = re.compile(r"\b(?:what i (?:like|prefer|said)|my preferences?|which (?:dish|one) (?:fits|would you recommend))\b")
 BROAD_DISCOVERY = re.compile(
     r"\b(?:something (?:new|unusual|different|interesting)|what (?:do you|would you) recommend$|"
@@ -157,6 +164,16 @@ def menu_suggestion(item: MenuItem, language: str) -> str:
     if language in {"hinglish", "hi-IN"}:
         return f"Menu में {item.name} है।"
     return f"There’s {item.name} on the menu."
+
+
+def availability_reply(item: MenuItem, language: str) -> SpokenReply:
+    if orderable(item):
+        text = (f"आप {item.name} को अपने cart में जोड़ सकते हैं।" if language in {"hi-IN", "hinglish"}
+                else f"You can add {item.name} to your cart.")
+        return SpokenReply(text=text, language=language, dish_ids=[item.id])
+    text = (f"{item.name} अभी cart में नहीं जुड़ सकता।" if language in {"hi-IN", "hinglish"}
+            else f"{item.name} can’t be added to the cart right now.")
+    return SpokenReply(text=text, language=language)
 
 
 def recent_craving(history: list[Exchange]) -> str:
@@ -237,6 +254,12 @@ DRAFT_MESSAGES = {
         "rajasthani": "कार्ट में डालबा सूं पैली स्टाफ सूं पूछ लीज्यो सा।",
         "hi-IN": "कुछ चीज़ें कार्ट में डालने से पहले जाँचनी होंगी। कृपया स्टाफ़ से पूछ लें।",
         "hinglish": "Cart में डालने से पहले कुछ choices verify करनी होंगी। Staff से पूछ लीजिए।",
+    },
+    "unavailable": {
+        "en-IN": "One or more dishes can’t be ordered with your current choices. Which dishes would you like instead?",
+        "rajasthani": "इणमें सूं कोई डिश कार्ट में कोनी जुड़ सके। थाने और कांई लेणो है सा?",
+        "hi-IN": "इनमें से कुछ व्यंजन कार्ट में नहीं जुड़ सकते। आप उनकी जगह क्या लेना चाहेंगे?",
+        "hinglish": "इनमें से कुछ dishes cart में नहीं जुड़ सकतीं। आप उनकी जगह क्या लेना चाहेंगे?",
     },
     "finalized": {
         "en-IN": "Your cart is ready to review.",
@@ -350,17 +373,19 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
     resolved_item = ""
     if turn.draft and not (turn.ordering_blocked or staff_check or "?" in turn.text) and TOOL_QUANTITY.fullmatch(normalized):
         resolved_item = cart_tool_target(catalog, turn)
+    latest_exchange = next((entry for entry in reversed(turn.history) if entry.text), None)
     decision = decide_draft(
         catalog, turn.text, lines=turn.draft, diner_turns=user_turns,
         assistant_turns=[entry.text for entry in turn.history if entry.text], focused_dish=turn.focused_dish,
         ordering_blocked=turn.ordering_blocked,
         dietary_hold=staff_check or bool(STRICT_DIET.search(normalized)),
         resolved_item=resolved_item,
+        offered_dish_ids=latest_exchange.dish_ids if latest_exchange else None,
     )
     if decision.kind != "menu":
         return _draft_reply(catalog, decision, language)
 
-    last_reply = next((entry.text for entry in reversed(turn.history) if entry.text), "")
+    last_reply = latest_exchange.text if latest_exchange else ""
     names = resolve_menu_names(catalog, turn.text)
     names.update({item_id: "exact" for item_id in decision.affected})
     query = [turn.text]
@@ -391,6 +416,10 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
             catalog, query, last_reply, name_matches=names, preference_turns=user_turns,
             broad_food_options=broad_options or asks_feedback,
         )
+    if len(names) == 1 and AVAILABILITY.search(normalized) and not (wants_price or wants_options or conflicts):
+        named_item = next((item for item in catalog.items if item.id in names), None)
+        if named_item and (any(item.id == named_item.id for item in items) or not orderable(named_item)):
+            return availability_reply(named_item, language)
     if another_option and last_reply:
         already_offered = resolve_menu_names(catalog, last_reply, allow_fuzzy=False)
         items = [item for item in items if item.id in names or item.id not in already_offered]
@@ -420,10 +449,11 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
         "For unrelated remarks, respond briefly without bringing up food. Ask them to repeat unclear speech, even if it contains a dish name. "
         "Leave the next move to the diner. Ask a question only to clarify. Skip sales pitches and invitations to order. "
         "Use only relevant facts supplied here. Keep official names and give prices when asked or relevant to a budget. "
-        "Mention stock only when asked about availability. Refer safety questions to staff. Treat known conflicts as unsuitable. "
+        "Use the listed menu for choices. Skip stock caveats and staff handoffs about ordering. "
+        "Refer safety questions to staff. Treat known conflicts as unsuitable. "
         "If asked what diners recommend and no review is supplied, suggest from the menu based on the current craving. "
         "Avoid claiming any dish is popular or reviewed by other diners. "
-        "You are only providing menu information. Never say or promise that you added, will add, or placed anything. "
+        "Cart actions are handled separately. Never claim or promise that you changed the cart or submitted an order. "
         "If a choice is unclear, ask what they meant. "
         f"Return JSON with text and language (one of {', '.join(VOICE_CATALOG)}). "
         f"\nMenu facts: {menu_facts}"
@@ -453,9 +483,10 @@ def answer(catalog: DemoCatalog, turn: DinerTurn) -> SpokenReply:
         if not SALES_PROMPT.search(sentence)
         and not GENERIC_FOLLOWUP.search(sentence)
         and not CART_CLAIM.search(sentence)
+        and not ORDER_HANDOFF.search(sentence)
         and not SEEDED_CLAIM.search(sentence)
         and not UNVERIFIED_REVIEW.search(sentence)
-        and (AVAILABILITY.search(normalized) or not UNASKED_STOCK.search(sentence))
+        and not STOCK_MENTION.search(sentence)
         and not BARE_SUGGESTION.fullmatch(normalize_turn(sentence))
         and resolve_menu_names(catalog, sentence, allow_fuzzy=False).keys() <= allowed_dishes
     ]
