@@ -1,10 +1,8 @@
-import { OrderTracker } from './OrderTracker'
 import { OrderReviews } from './OrderReviews'
 import { type OrderTicket, money, type SharedDishReview } from './order'
 
 interface OrderStatusProps {
   tickets: OrderTicket[]
-  now: number
   reviews: Record<string, SharedDishReview>
   paid: boolean
   called: boolean
@@ -21,7 +19,7 @@ interface OrderStatusProps {
 }
 
 export function OrderStatus({
-  tickets, now, reviews, paid, called, requestedBill, canRequestBill, bill,
+  tickets, reviews, paid, called, requestedBill, canRequestBill, bill,
   onReview, onAddOrder, onCallStaff, onRequestBill, staffSent, billSent, onPayment,
 }: OrderStatusProps) {
   return <section className="fooda-panel fooda-orders">
@@ -29,23 +27,24 @@ export function OrderStatus({
   {!tickets.length && <p>Orders you place at this table will appear here.</p>}
   {tickets.map(({ order, lines, reviewTargets }, index) => <article className="fooda-ticket" key={index}>
     <h2>Order {index + 1}</h2>
-    <OrderTracker order={order} now={now} />
     {lines.map(line => <div key={line.key}>
             <p>{line.qty} × {line.name}</p>
-            {line.note && <p className="fooda-fit">Awaiting staff confirmation: {line.note}</p>}
+            {line.note && <p className="fooda-fit">{line.note}</p>}
           </div>)}
-    {order.request && <p className="fooda-fit">Additional request: {order.request} · Awaiting staff confirmation</p>}
+    {order.request && <p className="fooda-fit">Additional request: {order.request}</p>}
           <OrderReviews targets={reviewTargets} reviews={reviews} />
   </article>)}
   <div className="fooda-order-actions">{paid ? <div className="fooda-row"><strong>Bill settled · {money(bill)}</strong><button onClick={onReview}>Leave a review</button></div>
     : <div className="fooda-controls">
-      {!billSent && !requestedBill && <button className="fooda-secondary fooda-add-order" onClick={onAddOrder}>{tickets.length ? 'Add another order' : 'Browse menu'}</button>}
+      {!billSent && !requestedBill && <button className="fooda-secondary" onClick={onAddOrder}>{tickets.length ? 'Add another order' : 'Browse menu'}</button>}
       <button className="fooda-secondary" disabled={called} onClick={onCallStaff}>{called ? 'Staff requested' : staffSent ? 'Staff sent · Call again' : 'Call staff'}</button>
       {billSent ? <button onClick={onPayment}>View bill and pay</button> : requestedBill ? <p role="status">Bill requested</p>
-        : tickets.length > 0 && <button disabled={!canRequestBill} onClick={onRequestBill}>Get the bill</button>}
+        : canRequestBill && <>
+          <button onClick={onRequestBill} aria-describedby="bill-request-help">Get the bill</button>
+          <p id="bill-request-help">Finished your meal? Request the bill and share how it was.</p>
+        </>}
       {requestedBill && <button className="fooda-secondary" onClick={onReview}>Leave a review</button>}
     </div>}
-    {tickets.length > 0 && !paid && !billSent && !canRequestBill && <p>You can request the bill once all orders are served.</p>}
   </div>
 </section>
 }

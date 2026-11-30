@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
-from . import diner_voice, sarvam_voice
+from . import diner_voice, review_voice, sarvam_voice
 from .catalog import CatalogName, DemoCatalog
 from .database import read_catalog
 from .voice_captions import voice_captions
@@ -75,6 +75,14 @@ def demo_routes(path: Path) -> APIRouter:
         reply = diner_voice.with_audio(diner_voice.SpokenReply(text=diner_voice.greeting(restaurant)))
         log_voice("greeting", voice_request_id(request), started, "audio_ready" if reply.audio else "audio_unavailable")
         return reply
+
+    @router.post("/api/demo/voice/review", tags=["Demo voice"])
+    def voice_review(turn: review_voice.ReviewTurn):
+        require_voice()
+        item = next((item for item in current_catalog().items if item.id == turn.item_id), None)
+        if item is None:
+            raise HTTPException(status_code=404, detail="Dish not found.")
+        return review_voice.respond(turn, item.name)
 
     @router.post("/api/demo/voice/transcript", tags=["Demo voice"])
     async def voice_transcript(request: Request):

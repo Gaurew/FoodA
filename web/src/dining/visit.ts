@@ -79,12 +79,8 @@ export function diningVisit(menu: Dish[]) {
     return visit.bill !== 'idle' || cartNeedsStaff(visit)
   }
 
-  function allOrdersServed(visit: Visit) {
-    return visit.orders.length > 0 && visit.orders.every(order => order.stage === OrderStage.Served)
-  }
-
   function canSendBill(visit: Visit) {
-    return visit.bill === 'requested' && allOrdersServed(visit)
+    return visit.bill === 'requested'
   }
 
   function canPlaceOrder(visit: Visit) {
@@ -151,7 +147,7 @@ export function diningVisit(menu: Dish[]) {
       case 'send-staff':
         return { ...visit, staff: 'sent' }
       case 'request-bill':
-        return allOrdersServed(visit) && visit.bill === 'idle' ? { ...visit, bill: 'requested' } : visit
+        return visit.orders.length > 0 && visit.bill === 'idle' ? { ...visit, bill: 'requested' } : visit
       case 'send-bill':
         return canSendBill(visit) ? { ...visit, bill: 'sent' } : visit
       case 'settle-bill':
@@ -162,7 +158,7 @@ export function diningVisit(menu: Dish[]) {
         if (visit.bill === 'idle' || visit.reviews[action.key] || !action.review.text.trim()) return visit
         const [index, id] = action.key.split(':')
         const order = visit.orders[Number(index)]
-        if (order?.stage !== OrderStage.Served || !Object.entries(order.lines).some(([key, qty]) => qty > 0 && key.split(':')[0] === id)) return visit
+        if (!order || !Object.entries(order.lines).some(([key, qty]) => qty > 0 && key.split(':')[0] === id)) return visit
         return { ...visit, reviews: { ...visit.reviews, [action.key]: action.review } }
       }
       case 'notice':
@@ -180,15 +176,14 @@ export function diningVisit(menu: Dish[]) {
       return { order, lines: lineItems(order.lines, order.notes), reviewTargets }
     })
     const billLines = tickets.flatMap(ticket => ticket.lines)
-    const served = allOrdersServed(visit)
     return {
       cartLines, tickets, billLines, reviewTargets: tickets.flatMap(ticket => ticket.reviewTargets),
       cartCount: cartLines.reduce((sum, line) => sum + line.qty, 0),
       billTotal: total(billLines),
       needsStaff: cartNeedsStaff(visit),
       orderingBlocked: orderingBlocked(visit),
-      canRequestBill: served,
-      requestedBill: served && visit.bill !== 'idle',
+      canRequestBill: visit.orders.length > 0,
+      requestedBill: visit.bill !== 'idle',
       billSent: visit.bill === 'sent' || visit.bill === 'paid',
       paid: visit.bill === 'paid',
     }

@@ -254,7 +254,9 @@
   .fooda-orders > h1 { margin-bottom: 8px; }
   .fooda-orders > .fooda-ticket { margin-top: 8px; }
   .fooda-orders > .fooda-order-actions { margin-top: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
-  .fooda-order-actions .fooda-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .fooda-order-actions button { padding: 8px 10px; line-height: 1.25; }
-  .fooda-order-actions .fooda-add-order { grid-column: 1 / -1; }
 }
+
+.fooda-order-actions > .fooda-controls { display: grid; grid-template-columns: minmax(0, 1fr); }
+.fooda-order-actions > .fooda-controls > button { width: 100%; }
+.fooda-demo .fooda-order-actions #bill-request-help { margin: 0; color: var(--muted); font-size: var(--text-small); }

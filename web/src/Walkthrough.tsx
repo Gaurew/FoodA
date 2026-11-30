@@ -308,7 +308,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           onRequest={text => dispatch({ type: 'order-request', text })}
           blocked={needsStaff} onStaffHelp={() => go('order')} onQuantity={changeQuantity} onEdit={editLine}
           onRefine={openConversation} onBrowse={() => openMenu()} onPlace={placeOrder} />}
-        {screen === 'order' && <OrderStatus tickets={tickets} now={now} reviews={visitReviews}
+        {screen === 'order' && <OrderStatus tickets={tickets} reviews={visitReviews}
           paid={paid} called={visit.staff === 'requested'} canRequestBill={canRequestBill} requestedBill={requestedBill} bill={billTotal}
           onReview={() => go('review')} onAddOrder={() => openMenu()}
           staffSent={visit.staff === 'sent'} billSent={billSent} onPayment={() => go('payment')}
@@ -324,7 +324,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           lines={billLines} total={billTotal}
           payment={payment} onCash={() => dispatch({ type: 'payment', payment: 'staff-requested' })}
           onDemoPay={() => dispatch({ type: 'payment', payment: 'digital-pending' })} onStaffPaid={settleBill} />}
-        {screen === 'review' && requestedBill && <DishReview dishes={reviewTargets} reviews={visitReviews}
+        {screen === 'review' && requestedBill && <DishReview hosted={hosted} dishes={reviewTargets} reviews={visitReviews}
           billStatus={paid ? 'Bill settled' : billSent ? 'Your bill is ready' : 'Bill requested. Staff will bring it to your table.'}
           onViewBill={billSent && !paid ? () => go('payment') : undefined}
           onTranscript={recordTranscript}

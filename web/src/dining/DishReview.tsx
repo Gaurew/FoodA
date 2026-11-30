@@ -1,9 +1,12 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dishPhoto } from './menuPresentation'
-import { VoiceWave } from './VoiceWave'
+import { Mic, MicOff } from 'lucide-react'
+import { voiceRequest } from './voice/voiceApi'
+import { useDictation } from './voice/useDictation'
 import type { SharedDishReview, OrderReviewTarget } from './order'
 
 interface DishReviewProps {
+  hosted: boolean
   dishes: OrderReviewTarget[]
   billStatus: string
   onViewBill?: () => void
@@ -13,71 +16,136 @@ interface DishReviewProps {
   onDone: () => void
 }
 
-export function DishReview({ dishes, billStatus, onViewBill, reviews, onShare, onTranscript, onDone }: DishReviewProps) {
-  const [showDishes, setShowDishes] = useState(false)
+export function DishReview({ hosted, dishes, billStatus, onViewBill, reviews, onShare, onTranscript, onDone }: DishReviewProps) {
   const [selected, setSelected] = useState('')
   const selectedDish = dishes.find(target => target.key === selected)
   const shared = dishes.some(target => reviews[target.key])
   return <section className="fooda-panel">
     <p role="status">{billStatus}</p>
     <h1>How was your meal?</h1>
-    <p>Chulbuly would love to hear how your food was.</p>
-    {!showDishes && dishes.length > 0 && <button onClick={() => setShowDishes(true)}>{shared ? 'See your dishes' : 'Leave a review'}</button>}
-    {showDishes && <div className="fooda-review-grid" role="group" aria-label="Dishes you ordered">
+    <p>Tell Chulbuly how your meal was. Choose a dish below to describe your experience.</p>
+    {dishes.length > 0 && <div className="fooda-review-grid" role="group" aria-label="Dishes you ordered">
       {dishes.map(({ key, orderIndex, dish }) => <button key={key} className="fooda-review-dish" aria-pressed={selected === key}
         onClick={() => setSelected(key)}>
         {dishPhoto(dish) && <img src={dishPhoto(dish)} alt="" />}
         <span>{dish.name}<small>Order {orderIndex + 1}</small>{reviews[key] && <small>Review shared</small>}</span>
       </button>)}
     </div>}
-    {selectedDish && !reviews[selected] && <ReviewComposer key={selected}
-      dish={selectedDish.dish.name}
+    {selectedDish && <ReviewComposer key={selected}
+      hosted={hosted} dish={selectedDish.dish.name} itemId={selectedDish.dish.id} shared={Boolean(reviews[selected])}
       onTranscript={onTranscript} onShare={review => onShare(selected, review)} />}
-    {selectedDish && reviews[selected] && <p role="status">Thank you for sharing! Your review helps other diners decide what to try.</p>}
     <div className="fooda-controls">
-      {onViewBill && <button className="fooda-secondary" onClick={onViewBill}>View bill and pay</button>}
+      {onViewBill && <button className="fooda-secondary" onClick={onViewBill}>Pay the bill</button>}
       <button className="fooda-secondary" onClick={onDone}>{shared ? 'Done' : 'Skip review'}</button>
     </div>
   </section>
 }
 
-function ReviewComposer({ dish, onShare, onTranscript }: {
+function ReviewComposer({ hosted, dish, itemId, shared, onShare, onTranscript }: {
+  hosted: boolean
   dish: string
+  itemId: string
+  shared: boolean
   onShare: (review: SharedDishReview) => void
   onTranscript: (context: string, text: string) => void
 }) {
-  const [ready, setReady] = useState(false)
-  const [showEditor, setShowEditor] = useState(false)
   const [reorder, setReorder] = useState<SharedDishReview['reorder']>()
   const [text, setText] = useState('')
   const [anonymous, setAnonymous] = useState(false)
   const [author, setAuthor] = useState('')
-  const input = useRef<HTMLTextAreaElement>(null)
+  const [message, setMessage] = useState('')
+  const [drafting, setDrafting] = useState(false)
+  const conversation = useRef<AbortController | null>(null)
+  const language = useRef('')
+  const asked = useRef(false)
+
+  useEffect(() => () => conversation.current?.abort(), [])
+
+  function beginTurn() {
+    conversation.current?.abort()
+    const controller = new AbortController()
+    conversation.current = controller
+    return controller.signal
+  }
+
+  async function reviewTurn(phase: 'prompt' | 'draft' | 'thanks', signal: AbortSignal, transcript = '') {
+    const result = await voiceRequest<{ text: string; draft: string | null; audio: string | null }>(
+      'review', { phase, item_id: itemId, transcript, language: language.current }, signal,
+    )
+    if (signal.aborted) return
+    setMessage(result.text)
+    if (result.draft) setText(result.draft)
+    if (!result.audio) return
+    const audio = new Audio('data:audio/wav;base64,' + result.audio)
+    await new Promise<void>(resolve => {
+      const finish = () => {
+        signal.removeEventListener('abort', cancel)
+        resolve()
+      }
+      const cancel = () => { audio.pause(); finish() }
+      signal.addEventListener('abort', cancel, { once: true })
+      audio.onended = finish
+      audio.onerror = finish
+      void audio.play().catch(finish)
+    })
+  }
+
+  const { status, recording, dictate } = useDictation((transcript, detectedLanguage) => {
+    language.current = detectedLanguage
+    const signal = beginTurn()
+    setDrafting(true)
+    const combined = [text.trim(), transcript].filter(Boolean).join(' ').slice(0, 600)
+    void reviewTurn('draft', signal, combined).catch(() => {
+      if (!signal.aborted) {
+        setText(combined.slice(0, 280))
+        setMessage('Your words are in the review field. You can edit them before sharing.')
+      }
+    }).finally(() => { if (!signal.aborted) setDrafting(false) })
+  })
+
+  function startFeedback() {
+    if (recording) {
+      void dictate()
+      return
+    }
+    beginTurn()
+    void dictate(async signal => {
+      if (asked.current) return
+      try {
+        await reviewTurn('prompt', signal)
+        if (!signal.aborted) asked.current = true
+      } catch {
+        if (!signal.aborted) setMessage(`What did you enjoy about ${dish}?`)
+      }
+    })
+  }
   const validAuthor = Boolean(author.trim()) && !author.includes('@') && !/^\+?[\d\s().-]+$/.test(author.trim())
+
+  if (shared) return <p role="status">Thank you for sharing your review.</p>
 
   return <form onSubmit={event => {
     event.preventDefault()
-    if (!text.trim() || (!anonymous && !validAuthor)) return
+    if (drafting || recording || !text.trim() || (!anonymous && !validAuthor)) return
     onTranscript('Review · ' + dish, text)
     onShare({ text: text.trim(), author: anonymous ? undefined : author.trim(), reorder })
+    if (hosted) void reviewTurn('thanks', beginTurn()).catch(() => undefined)
   }}>
-    <div className="fooda-voice fooda-review-voice" data-demo-active={ready}>
+    <div className="fooda-voice fooda-review-voice" data-demo-active={recording}>
       <div className="fooda-voice-prompt">
         <h2>Review {dish}</h2>
-        <button type="button" className="fooda-mic" aria-label={ready ? 'End review dictation' : 'Dictate review'} aria-pressed={ready} onClick={() => {
-          if (ready) onTranscript('Review · ' + dish, text)
-          setShowEditor(true)
-          setReady(!ready)
-          if (!ready) input.current?.focus()
-        }}><VoiceWave /></button>
-        <p role="status">{ready ? 'Ready for device dictation' : showEditor ? 'Edit your review or dictate again' : 'Tap to dictate your review'}</p>
+        {hosted && <button type="button" className="fooda-mic"
+          aria-label={recording ? 'Turn review microphone off' : 'Turn review microphone on'}
+          aria-pressed={recording} disabled={drafting} onClick={startFeedback}>
+          {recording ? <Mic aria-hidden="true" /> : <MicOff aria-hidden="true" />}
+        </button>}
+        {message && <p>{message}</p>}
+        {(drafting || status) && <p role="status">{drafting ? 'Drafting your review…' : status}</p>}
       </div>
       <div className="fooda-voice-input">
-        {showEditor ? <label>Your review
-          <textarea ref={input} autoFocus rows={3} maxLength={280} value={text}
-            onChange={event => setText(event.target.value)} aria-describedby="review-dictation-help" />
-          <small id="review-dictation-help">Use Wispr Flow or your keyboard’s microphone, or type here.</small>
-        </label> : <button type="button" className="fooda-secondary" onClick={() => setShowEditor(true)}>Type instead</button>}
+        <label>Your review
+          <textarea disabled={drafting} rows={3} maxLength={280} value={text} placeholder="What did you enjoy? What could be better?"
+            onChange={event => setText(event.target.value)} />
+        </label>
       </div>
     </div>
     <label className="fooda-consent">
@@ -98,6 +166,6 @@ function ReviewComposer({ dish, onShare, onTranscript }: {
         </label>)}
       </div>
     </fieldset>
-    <button type="submit" disabled={!text.trim() || (!anonymous && !validAuthor)}>Share review</button>
+    <button type="submit" disabled={drafting || recording || !text.trim() || (!anonymous && !validAuthor)}>Share review</button>
   </form>
 }
