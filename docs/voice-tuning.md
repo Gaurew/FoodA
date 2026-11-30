@@ -8,8 +8,8 @@ Edit the root `.env` using [the example file](../.env.example) as a reference. C
 
 | What you notice | First thing to try |
 | --- | --- |
-| It replies before you finish speaking | Start at `FOODA_VOICE_PAUSE_SECONDS=2.0` and raise it if you still need longer pauses. Say “Two … Tori Paitan Ramen” with a deliberate pause. Check whether both parts stay in the same turn. |
-| It waits too long after you finish | Try `1.5` for the pause. Repeat the same test with a deliberate pause before the dish name so you can detect a new cutoff. If the transcript appears promptly but the reply still takes time, check reply generation and speech buffering separately. |
+| It replies before you finish speaking | Raise `FOODA_VOICE_PAUSE_SECONDS` from `0.9` in small steps if you need longer pauses. Say “Two … Tori Paitan Ramen” with a deliberate pause. Check whether both parts stay in the same turn. |
+| It waits too long after you finish | Check whether your launch command or .env sets a longer pause. Repeat the same test with a deliberate pause before the dish name so you can detect a new cutoff. If the transcript appears promptly but the reply still takes time, check reply generation and speech buffering separately. |
 | It keeps talking through your correction | Lower `FOODA_VOICE_INTERRUPT_SECONDS` from `0.30` to `0.25`. While it reads an order back, say “Actually, make that three.” |
 | A cough or nearby conversation stops its reply | Raise the interrupt setting to `0.40`. Try a brief sound and then a deliberate correction to see what still interrupts. |
 | The voice starts on time but talks too fast | Lower `FOODA_VOICE_PACE` from `0.98` to `0.90`. If it feels too slow, try `1.05`. |
@@ -31,12 +31,12 @@ FoodA looks up at most six matching menu entries in Python before asking the cha
 | `FOODA_SARVAM_LLM_MODEL` | `sarvam-105b` | Which model interprets the transcript and writes a reply. Compare models on the same typed turns for things like corrections, ambiguity, and menu accuracy. |
 | `FOODA_SARVAM_TTS_MODEL` | `bulbul:v4-flash` | Which engine turns the written reply into audio. Check compatible speakers when changing models. |
 | `FOODA_VOICE_LANGUAGE` | `auto` | `auto` picks the reply language and voice from the first meaningful turn and keeps them for that session. A “hi” leaves the choice open. A profile code pins the reply language and speaker from startup. |
-| `FOODA_SARVAM_TTS_SPEAKER` | Blank | Blank uses the profile voice with Bulbul v4 Flash. For Bulbul v3, FoodA uses `shubh` when this is blank. An explicit speaker ID overrides the voice for the session. |
-| `FOODA_VOICE_PAUSE_SECONDS` | `2.0` seconds | How much silence LiveKit usually gives you to continue before beginning a reply. Total time to first audio also depends on the transcript, chat, and speech steps. |
+| `FOODA_SARVAM_TTS_SPEAKER` | Blank | Blank uses the profile voice with Bulbul v4 Flash. For Bulbul v3, FoodA uses `simran` when this is blank. An explicit speaker ID overrides the voice for the session. |
+| `FOODA_VOICE_PAUSE_SECONDS` | `0.9` seconds | How much silence normally ends a spoken diner turn. This setting does not end playback. Total time to first audio also depends on the transcript, chat, and speech steps. |
 | `FOODA_VOICE_INTERRUPT_SECONDS` | `0.30` seconds | How long detected speech should last before stopping the agent while it speaks. Smaller feels quicker to interrupt and can react more to background noise. |
 | `FOODA_VOICE_PACE` | `0.98`× | How fast Bulbul reads the reply. `1.0` is normal speed, and Bulbul v4 Flash accepts `0.5`–`2.0`. |
 
-With Bulbul v4 Flash, English defaults to `simran_en_customer`, Hindi to `shubh_hi_ecomm`, and Hinglish to `shubh_enhi_ads`. In auto mode the welcome is text, so the first spoken reply uses the selected voice. The console has spoken greetings for pinned English, Hindi, Hinglish, and Marwari. [FoodA profiles](../api/fooda/voice_languages.py) · [Sarvam voices](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices) · [Bulbul pace](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/how-to/adjust-the-speed)
+With Bulbul v4 Flash, English defaults to `simran_en_customer`, Hindi to `simran_hi_assistant`, and Hinglish to `simran_enhi_customer`. Auto mode opens with the Hinglish voice and switches to the chosen profile after the first meaningful turn. The console has spoken greetings for pinned English, Hindi, Hinglish, and Marwari. [FoodA profiles](../api/fooda/voice_languages.py) · [Sarvam voices](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices) · [Bulbul pace](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/how-to/adjust-the-speed)
 
 ## Numbers and switches in Python
 
@@ -47,8 +47,8 @@ These are set in [`create_session()`](../api/fooda/voice_smoke.py#L51). Edit tha
 | Silero `min_speech_duration` | `0.08` seconds | Roughly 80 ms of detected speech to start a speech segment. Lower values can pick up very short starts and more brief noises. |
 | Silero `min_silence_duration` | `0.40` seconds | How long it takes Silero to mark the speech segment as ended once it detects silence. In LiveKit’s VAD mode, this and the reply pause overlap. Treat the larger of the two as the usual minimum silence, with additional time possible for STT and reply processing. |
 | LiveKit `turn_detection` | `"vad"` | Uses detected speech and silence for turn-taking. VAD means voice activity detection. |
-| LiveKit `endpointing.min_delay` and `max_delay` | `pause` and `max(2.5, pause)` | The configured minimum and upper delay for endpointing. At the defaults these are 1.75 s and 2.5 s. The current VAD-only path normally uses the minimum. The upper value is used by LiveKit when an optional end-of-turn detector judges the thought may be unfinished. |
-| LiveKit interruption `enabled`, `mode`, `min_duration`, `min_words` | `True`, `"vad"`, `0.30` seconds from `.env`, `0` words | Lets the diner talk over the assistant. The audio-based setting can stop playback before Saaras recognizes a word. |
+| LiveKit `endpointing.min_delay` and `max_delay` | `pause` and `max(2.5, pause)` | The configured minimum and upper delay for endpointing. At the defaults these are 0.9 s and 2.5 s. The current VAD-only path normally uses the minimum. The upper value is used by LiveKit when an optional end-of-turn detector judges the thought may be unfinished. |
+| LiveKit interruption `enabled`, `mode`, `min_duration`, `min_words` | `True`, `"vad"`, `0.30` seconds from `.env`, `1` word | Lets the diner talk over the assistant after Saaras recognizes at least one word. |
 | LiveKit `resume_false_interruption` | `True` | Allows LiveKit to resume the original reply if a detected interruption yields no recognized speech. The pinned LiveKit version defaults to a 2 s false-interruption timeout. |
 | LiveKit preemptive generation | `False` | The chat model starts after the turn is committed. Enabling it can prepare a reply from an earlier transcript and may require discarding and restarting that reply if the diner continues. |
 | Saaras STT `language` | `"unknown"` in auto mode | Gives Sarvam a language hint. A pinned profile normally supplies its language code. Pinned Hinglish uses `unknown` for mixed input, and pinned Marwari uses `hi-IN` for recognition and synthesis with Marwari instructions for the reply. |
