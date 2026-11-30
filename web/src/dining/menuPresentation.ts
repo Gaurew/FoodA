@@ -1,7 +1,5 @@
 import type { Catalog } from '../catalog'
 
-const demoPhotos = new Set(['ramen_chicken', 'lotus_root', 'sesame_corn'])
-
 export const featuredFood = [
   'soup_noodles_tori_paitan_ramen',
   'soups_spicy_tom_yum_soup_bowl',
@@ -18,7 +16,12 @@ export const featuredDrinks = [
   'cocktails_thai_picante',
 ]
 
-const photos = new Set([...featuredFood, ...featuredDrinks])
+const menuPhotos = new Set([...featuredFood, ...featuredDrinks])
+const sourcedPhotos = import.meta.glob<string>('./izipizi-photos/*.webp', {
+  eager: true,
+  import: 'default',
+  query: '?url&no-inline',
+})
 const drinkCategories = new Set([
   'Black Bear Boba', 'Manual Brews', 'Coffee Cocktails', 'Smoothies', 'Tonics & Restoratives', 'Kopi',
   'Matcha & Tea House', 'Cocktails', 'Beer', 'Gin', 'Whiskey', 'Brandy', 'Tequila & Mezcal', 'Vodka',
@@ -28,8 +31,16 @@ const drinkCategories = new Set([
 export type Dish = Catalog['items'][number]
 
 export function dishPhoto(dish: Dish) {
-  if (demoPhotos.has(dish.id)) return '/dishes/' + dish.id + '.jpg'
-  if (photos.has(dish.id)) return '/dishes/izipizi/' + dish.id + '.webp'
+  if (menuPhotos.has(dish.id)) return '/dishes/izipizi/' + dish.id + '.webp'
+  return sourcedPhoto(dish)
+}
+
+export function dishPhotoCredit(dish: Dish) {
+  if (sourcedPhoto(dish)) return '/dishes/izipizi/credits.html#' + dish.id
+}
+
+function sourcedPhoto(dish: Dish) {
+  return sourcedPhotos[`./izipizi-photos/${dish.id}.webp`]
 }
 
 export function isDrink(dish: Dish) {

@@ -6,12 +6,11 @@ import { isDrink, matchesSearch, type Dish } from './menuPresentation'
 
 export const emptyMenuFilters = { query: '', group: 'All', category: '' }
 
-export function DiningMenu({ items, filters, onFilters, renderDish, snapshot }: {
+export function DiningMenu({ items, filters, onFilters, renderDish }: {
   items: Dish[]
   filters: typeof emptyMenuFilters
   onFilters: (filters: typeof emptyMenuFilters) => void
   renderDish: (dish: Dish) => ReactNode
-  snapshot: boolean
 }) {
   const { group, category, query } = filters
   const searchInput = useRef<HTMLInputElement>(null)
@@ -38,7 +37,7 @@ export function DiningMenu({ items, filters, onFilters, renderDish, snapshot }: 
           onFilters({ ...filters, query: '' })
         }}><X size={16} aria-hidden="true" /></Button>}
       </div>
-      {snapshot && <div className="menu-filter-row">
+      <div className="menu-filter-row">
         <div className="menu-groups" role="group" aria-label="Menu type">{['All', 'Food', 'Drinks'].map(type =>
           <Button key={type} variant="outline" aria-pressed={group === type} onClick={() => { if (group !== type) onFilters({ ...filters, group: type, category: '' }) }}>{type}</Button>)}</div>
         <div className="menu-category">
@@ -48,9 +47,9 @@ export function DiningMenu({ items, filters, onFilters, renderDish, snapshot }: 
           </select>
           <ChevronDown size={16} aria-hidden="true" />
         </div>
-      </div>}
+      </div>
     </div>
-    {snapshot && <p className="menu-source">Published menu snapshot. Ask staff about current prices, availability and allergies.</p>}
+    <p className="menu-source">Published menu snapshot. Ask staff about current prices, availability and allergies.</p>
     {!filtered.length && <p role="status">No menu items found. Try a different search.</p>}
     {[...sections].map(([name, dishes]) => <section className="menu-section" key={name}>
       <h2>{name}</h2><div className="fooda-menu">{dishes.map(renderDish)}</div>

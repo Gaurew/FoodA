@@ -98,15 +98,16 @@ test('captions get speech frames before the complete turn and silence sends noth
 
 test('speech cuts playback before endpointing and keeps the start of the new turn', () => {
   const input = worklet()
-  input.command('listen-interrupt-live')
+  input.listen(true)
+  input.command('playback-started')
   input.feed(0.018, 2)
   input.feed(0.06, 0.06)
   input.feed(0, 0.2)
   assert.equal(input.utterances.length, 0)
 
-  input.feed(0.04, 0.14)
+  input.feed(0.04, 0.17)
   input.feed(0.008, 0.035)
-  input.feed(0.045, 0.15)
+  input.feed(0.045, 0.16)
   assert.equal(input.utterances[0]?.interrupt, true)
   assert.ok(input.utterances.slice(1).every(message => message.preview))
 
@@ -121,12 +122,50 @@ test('speech cuts playback before endpointing and keeps the start of the new tur
 
 test('playback ending normally restores the standard threshold', () => {
   const input = worklet()
-  input.command('listen-interrupt')
+  input.listen()
+  input.command('playback-started')
   input.feed(0.018, 1)
   assert.equal(input.utterances.length, 0)
   input.command('playback-ended')
+  input.feed(0, 0.16)
   input.feed(0.018, 0.45)
   input.feed(0, 1.4)
   assert.equal(input.utterances.length, 1)
   assert.ok(input.utterances[0].length >= sampleRate * 0.45)
+})
+
+test('the first utterance excludes the unconfirmed tail of the welcome', () => {
+  const input = worklet()
+  input.listen(true)
+  input.command('playback-started')
+  input.feed(0.035, 0.2)
+  input.command('playback-ended')
+  input.feed(0, 1.4)
+  assert.equal(input.utterances.length, 0)
+
+  input.feed(0.019, 0.45)
+  input.feed(0, 1.4)
+  const complete = input.utterances.filter(message => !message.preview)
+  assert.equal(complete.length, 1)
+  assert.ok(complete[0].includes(Math.fround(0.019)))
+  assert.ok(!complete[0].includes(Math.fround(0.035)))
+})
+
+test('speaker pickup during the welcome neither interrupts nor submits a diner turn', () => {
+  const input = worklet()
+  input.listen()
+  input.command('playback-started')
+  input.feed(0.035, 0.36)
+  input.feed(0, 0.1)
+  input.feed(0.065, 0.27)
+  input.feed(0, 1.4)
+  assert.equal(input.utterances.length, 0)
+  input.command('playback-ended')
+  input.feed(0.023, 0.22)
+  input.feed(0, 1.4)
+  assert.equal(input.utterances.length, 0)
+
+  input.feed(0.019, 0.45)
+  input.feed(0, 1.4)
+  assert.equal(input.utterances.length, 1)
 })

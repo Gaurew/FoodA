@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ArrowLeft, Utensils } from 'lucide-react'
-import { demoTables, selectedCatalog, useMockCatalog, type Catalog } from './catalog'
+import { useMockCatalog, type Catalog } from './catalog'
 import { Button } from './components/ui/button'
 import { DishCard } from './dining/DishCard'
 import { featuredDrinks, featuredFood, type Dish } from './dining/menuPresentation'
@@ -10,28 +10,32 @@ import { dietaryConcern } from './dining/craving'
 import { StaffDesk } from './dining/staff/StaffDesk'
 import { OrderStatus } from './dining/OrderStatus'
 import type { DemoOrder, SharedDishReview, TranscriptEntry } from './dining/order'
-import { diningVisit, newVisit } from './dining/visit'
+import { diningVisit, newVisit, voiceCartSnapshot } from './dining/visit'
 import { CartReview } from './dining/cart/CartReview'
 import { CravingPanel, type CravingTurn } from './dining/voice/CravingPanel'
-import type { CartEdit, DraftLine } from './dining/voice/voiceApi'
+import type { CartEdit } from './dining/voice/voiceApi'
 import { ProfileSettings } from './dining/ProfileSettings'
 import { PaymentPanel } from './dining/PaymentPanel'
 import { DishReview } from './dining/DishReview'
 import { PhoneSignIn, requestDinerAuth, usePhoneSignIn } from './dining/PhoneSignIn'
 import { TranscriptHistory } from './dining/TranscriptHistory'
 import { VisitNavigation } from './dining/VisitNavigation'
-import type { Screen } from './dining/navigation'
+import { visitNavigation, type Screen } from './dining/navigation'
 import './walkthrough.css'
 import './dining-experience.css'
 
+type VisitHistoryEntry = { diningScreen: Screen; visitKey: number; previousDiningScreen?: Screen }
+
 export function Walkthrough({ catalog }: { catalog: Catalog }) {
   const [screen, setScreen] = useState<Screen>('welcome')
+  const [autoListen, setAutoListen] = useState(false)
   const [hosted, setHosted] = useState(false)
   const [welcomePlayed, setWelcomePlayed] = useState(false)
-  const [cravingDraft, setCravingDraft] = useState<DraftLine[]>([])
   const audioContext = useRef<AudioContext | null>(null)
   const root = useRef<HTMLElement>(null)
   const guestScreen = useRef<HTMLDivElement>(null)
+  const visitHistoryKey = useRef(performance.timeOrigin)
+  const goingBack = useRef(false)
 
   useEffect(() => {
     if (useMockCatalog) return
@@ -49,7 +53,17 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     else window.scrollTo(0, 0)
   }
 
-  function go(next: Screen) {
+  function go(next: Screen, historyMode: 'push' | 'replace' = 'push') {
+    if (dinerSignedIn && !staff && next !== screen) {
+      const current = window.history.state as VisitHistoryEntry | null
+      const entry: VisitHistoryEntry = { diningScreen: next, visitKey: visitHistoryKey.current }
+      if (historyMode === 'replace') {
+        window.history.replaceState(entry, '')
+      } else {
+        if (current?.visitKey === entry.visitKey && current.diningScreen === screen) entry.previousDiningScreen = screen
+        window.history.pushState(entry, '')
+      }
+    }
     setScreen(next)
     scrollToTop()
   }
@@ -62,10 +76,31 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
   const dining = useMemo(() => diningVisit(catalog.items), [catalog.items])
   const [visit, dispatch] = useReducer(dining.reduce, '', newVisit)
   const { table, cart, payment, notice, reviews: visitReviews } = visit
+  const voiceDraft = useMemo(() => voiceCartSnapshot(cart.lines), [cart.lines])
   const { cartLines, tickets, billLines, reviewTargets, cartCount, billTotal, needsStaff,
     orderingBlocked, canRequestBill, requestedBill, billSent, paid } = useMemo(() => dining.view(visit), [dining, visit])
   const [turns, setTurns] = useState<CravingTurn[]>([])
   const [menuFilters, setMenuFilters] = useState(emptyMenuFilters)
+
+  function previousScreenInVisit() {
+    const entry = window.history.state as VisitHistoryEntry | null
+    if (entry?.visitKey === visitHistoryKey.current && entry.diningScreen === screen) return entry.previousDiningScreen
+  }
+
+  const previousScreen = previousScreenInVisit()
+  const canGoBack = visitNavigation({ billSent, paid, requestedBill }).some(destination => destination === previousScreen)
+  const showBack = ['craving', 'menu', 'cart', 'order'].includes(screen) && (canGoBack || !requestedBill)
+
+  function goBack() {
+    if (goingBack.current || previousScreen !== previousScreenInVisit()) return
+    if (canGoBack) {
+      goingBack.current = true
+      window.history.back()
+    } else {
+      setAutoListen(false)
+      go('welcome', 'replace')
+    }
+  }
 
   function openMenu(query?: string) {
     if (query !== undefined) setMenuFilters({ ...emptyMenuFilters, query })
@@ -78,9 +113,10 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
         audioContext.current ??= new AudioContext()
         if (audioContext.current.state === 'suspended') void audioContext.current.resume().catch(() => undefined)
       } catch {
-        // The written introduction is available when audio cannot initialize.
+        // The conversation panel offers typing when audio cannot initialize.
       }
     }
+    setAutoListen(true)
     go('craving')
   }
   const [historyOpen, setHistoryOpen] = useState(false)
@@ -100,33 +136,51 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
   }
 
   useEffect(() => {
-    const syncRoute = () => {
+    const syncRoute = (event: PopStateEvent) => {
+      goingBack.current = false
       setHistoryOpen(false)
-      setStaff(!usePhoneSignIn && window.location.pathname === '/staff')
+      const nextStaff = !usePhoneSignIn && window.location.pathname === '/staff'
+      setStaff(nextStaff)
+      if (nextStaff || !dinerSignedIn) return
+      const destinations: Screen[] = visitNavigation({ billSent, paid, requestedBill })
+      if (requestedBill) destinations.push('done')
+      const previous = event.state?.visitKey === visitHistoryKey.current ? event.state.diningScreen : 'welcome'
+      setAutoListen(false)
+      setScreen(destinations.includes(previous) ? previous : 'order')
+      scrollToTop()
     }
+    const restoreScroll = window.history.scrollRestoration
+    window.history.scrollRestoration = 'manual'
     window.addEventListener('popstate', syncRoute)
-    return () => window.removeEventListener('popstate', syncRoute)
-  }, [])
+    return () => {
+      window.removeEventListener('popstate', syncRoute)
+      window.history.scrollRestoration = restoreScroll
+    }
+  }, [billSent, dinerSignedIn, paid, requestedBill])
 
   function showStaff(next: boolean) {
-    window.history.pushState(null, '', (next ? '/staff' : '/') + window.location.search)
+    const historyState = next ? null : { diningScreen: screen, visitKey: visitHistoryKey.current }
+    window.history.pushState(historyState, '', (next ? '/staff' : '/') + window.location.search)
+    setAutoListen(false)
     setStaff(next)
     scrollToTop()
   }
 
-  const izipizi = selectedCatalog === 'izipizi'
-  const heroDish = catalog.items.find(dish => dish.id === (izipizi ? featuredFood[0] : 'ramen_chicken'))
-  const features = (izipizi ? [featuredFood[0], featuredDrinks[0]] : ['ramen_chicken', 'lotus_root'])
+  const heroDish = catalog.items.find(dish => dish.id === featuredFood[0])
+  const features = [featuredFood[0], featuredDrinks[0]]
     .flatMap(id => catalog.items.find(dish => dish.id === id) ?? [])
-  const tables = izipizi ? demoTables : catalog.tables
+  const tables = catalog.tables
   function startVisit(nextTable: string) {
+    visitHistoryKey.current += 1
+    if (!staff) window.history.replaceState({ diningScreen: 'welcome', visitKey: visitHistoryKey.current }, '')
+    setAutoListen(false)
     dispatch({ type: 'open', table: nextTable })
     setTurns([])
     setWelcomePlayed(false)
-    setCravingDraft([])
     setMenuFilters(emptyMenuFilters)
     setTranscripts([])
-    go('welcome')
+    setScreen('welcome')
+    scrollToTop()
   }
 
   function changeQuantity(key: string, delta: number) {
@@ -155,13 +209,13 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     const at = Date.now()
     setNow(at)
     dispatch({ type: 'place-order', at })
-    setCravingDraft([])
     go('order')
   }
 
   function settleBill() {
+    if (!billSent || paid) return
     dispatch({ type: 'settle-bill' })
-    go('review')
+    if (screen !== 'review' && screen !== 'done') go('review')
   }
 
   const tableId = new URLSearchParams(window.location.search).get('table')
@@ -196,9 +250,9 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     setDinerSignedIn(false)
   }
 
-  function dishCard(dish: Dish) {
+  function dishCard(dish: Dish, showPhoto = true) {
     return <DishCard key={dish.id} dish={dish} review={reviews[dish.id]}
-      sample={catalog.sample_feedback.find(item => item.item_id === dish.id)}
+      showPhoto={showPhoto}
       orderingBlocked={orderingBlocked} quantity={cart.lines[dish.id] ?? 0}
       onQuantity={delta => changeQuantity(dish.id, delta)} />
   }
@@ -224,7 +278,6 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
       onSendBill={() => {
         if (!dining.canSendBill(visit)) return
         dispatch({ type: 'send-bill' })
-        go('payment')
       }}
       onSettleBill={settleBill} /> : <>
       {!dinerSignedIn ? usePhoneSignIn ? <section className="fooda-panel fooda-entry">
@@ -232,31 +285,28 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
         {entryTable ? <PhoneSignIn tableId={entryTable.id} onSignIn={signInDiner} />
           : <p role="alert">This table link is unavailable. Ask staff for the table QR.</p>}
       </section> : <DiningEntry restaurant={catalog.restaurant.name} location={catalog.restaurant.location}
-        table={entryTable?.label} hero={heroDish} izipizi={izipizi} onStart={signInDiner} onStaff={() => showStaff(true)} />
+        table={entryTable?.label} hero={heroDish} onStart={signInDiner} onStaff={() => showStaff(true)} />
         : <div className="fooda-guest-shell">
-        <VisitNavigation screen={screen} billSent={billSent} paid={paid} cartCount={cartCount}
-          onNavigate={next => next === 'craving' ? openConversation() : go(next)} />
         <div ref={guestScreen} tabIndex={-1} className="fooda-screen" data-screen={screen}>
+        {showBack && <div className="visit-back">
+          <Button variant="ghost" onClick={goBack}><ArrowLeft size={16} aria-hidden="true" /> Back</Button>
+        </div>}
         {screen === 'welcome' && <DiningHome onCraving={openConversation} onMenu={() => openMenu()} features={features} onFeature={dish => openMenu(dish.name)} />}
-        {screen === 'craving' && <CravingPanel menu={catalog.items} restaurant={catalog.restaurant.name} turns={turns} renderDish={dishCard}
+        {screen === 'craving' && <CravingPanel menu={catalog.items} turns={turns} renderDish={dish => dishCard(dish, false)}
           hosted={hosted} audioContext={audioContext.current} welcomePlayed={welcomePlayed} onWelcomePlayed={() => setWelcomePlayed(true)}
+          autoListen={autoListen} cartCount={cartCount}
           orderingBlocked={orderingBlocked} onCartEdits={applyVoiceEdits}
-          draft={cravingDraft} onDraft={setCravingDraft}
+          draft={voiceDraft}
+          submittedDishIds={[...new Set(reviewTargets.map(target => target.dish.id))]}
+          sharedReviews={Object.entries(reviews).map(([item_id, review]) => ({ item_id, text: review.text }))}
           onReviewCart={() => go('cart')}
-          onAdditionalRequest={note => {
-            if (note) {
-              recordTranscript('Additional request', note)
-              dispatch({ type: 'order-request', text: [visit.orderRequest, note].filter(Boolean).join('; ').slice(0, 280) })
-            }
-            go('cart')
-          }}
-          samplePrompt={izipizi ? 'What’s in the chicken ramen?' : 'Something spicy and comforting, with tender chicken'}
+          samplePrompt="What’s in the chicken ramen?"
           onDietaryConcern={(prompt, staffCheck) => { if (staffCheck || dietaryConcern.test(prompt)) dispatch({ type: 'dietary-concern' }) }}
           onTurn={turn => {
             recordTranscript('Craving', turn.prompt)
             setTurns(previous => [...previous, turn])
           }} />}
-        {screen === 'menu' && <DiningMenu items={catalog.items} filters={menuFilters} onFilters={setMenuFilters} renderDish={dishCard} snapshot={izipizi} />}
+        {screen === 'menu' && <DiningMenu items={catalog.items} filters={menuFilters} onFilters={setMenuFilters} renderDish={dishCard} />}
         {screen === 'cart' && <CartReview lines={cartLines} hosted={hosted} request={visit.orderRequest}
           onRequest={text => dispatch({ type: 'order-request', text })}
           blocked={needsStaff} onStaffHelp={() => go('order')} onQuantity={changeQuantity} onEdit={editLine}
@@ -265,7 +315,11 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           paid={paid} called={visit.staff === 'requested'} canRequestBill={canRequestBill} requestedBill={requestedBill} bill={billTotal}
           onReview={() => go('review')} onAddOrder={() => openMenu()}
           staffSent={visit.staff === 'sent'} billSent={billSent} onPayment={() => go('payment')}
-          onCallStaff={() => dispatch({ type: 'request-staff' })} onRequestBill={() => dispatch({ type: 'request-bill' })} />}
+          onCallStaff={() => dispatch({ type: 'request-staff' })} onRequestBill={() => {
+            if (!canRequestBill || requestedBill) return
+            dispatch({ type: 'request-bill' })
+            go('review')
+          }} />}
         {(screen === 'payment' || screen === 'review') && <div className="visit-back">
           <Button variant="ghost" onClick={() => go('order')}><ArrowLeft size={16} aria-hidden="true" /> Back to orders</Button>
         </div>}
@@ -273,17 +327,26 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           lines={billLines} total={billTotal}
           payment={payment} onCash={() => dispatch({ type: 'payment', payment: 'staff-requested' })}
           onDemoPay={() => dispatch({ type: 'payment', payment: 'digital-pending' })} onStaffPaid={settleBill} />}
-        {screen === 'review' && <DishReview dishes={reviewTargets} bill={billTotal} reviews={visitReviews}
+        {screen === 'review' && requestedBill && <DishReview dishes={reviewTargets} reviews={visitReviews}
+          billStatus={paid ? 'Bill settled' : billSent ? 'Your bill is ready' : 'Bill requested. Staff will bring it to your table.'}
+          onViewBill={billSent && !paid ? () => go('payment') : undefined}
           onTranscript={recordTranscript}
           onShare={(key, review) => {
             const target = reviewTargets.find(item => item.key === key)
-            if (!target) return
+            if (!requestedBill || !target || visitReviews[key] || !review.text.trim()) return
             setReviews(previous => ({ ...previous, [target.dish.id]: review }))
             dispatch({ type: 'review', key, review })
           }} onDone={() => go('done')} />}
-        {screen === 'done' && <section className="fooda-panel"><h1>Thanks for dining with us.</h1><Button variant="outline" onClick={() => go('order')}>View table orders</Button></section>}
+        {screen === 'done' && <section className="fooda-panel">
+          <h1>Thanks for dining with us.</h1>
+          <p>{Object.keys(visitReviews).length > 0 ? 'Your review helps other diners decide what to try. See you next time!' : 'See you next time!'}</p>
+          {!paid && (billSent ? <Button onClick={() => go('payment')}>View bill and pay</Button>
+            : <p role="status">Bill requested. Staff will bring it to your table.</p>)}
+          <Button variant="outline" onClick={() => go('order')}>View table orders</Button>
+        </section>}
         </div>
-
+        <VisitNavigation screen={screen} billSent={billSent} paid={paid} requestedBill={requestedBill} cartCount={cartCount}
+          onNavigate={next => next === 'craving' ? openConversation() : go(next)} />
       </div>}
       <p className="fooda-notice" role="status">{notice}</p>
     </>}

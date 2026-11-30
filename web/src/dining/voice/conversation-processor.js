@@ -1,23 +1,44 @@
 /* AudioWorklet scope. The microphone stays open while each utterance is collected separately. */
+const listeningThreshold = 0.012
+const playbackThreshold = 0.038
+const interruptionSeconds = 0.32
+const echoTailSeconds = 0.16
+
 class ConversationProcessor extends AudioWorkletProcessor {
   constructor() {
     super()
     this.listening = false
     this.port.onmessage = event => {
+      if (event.data === 'playback-started') {
+        this.interruptible = true
+        this.echoTail = 0
+        this.clearUtterance()
+        return
+      }
       if (event.data === 'playback-ended') {
+        // Unconfirmed playback audio must never count toward the next diner turn.
+        if (this.interruptible) {
+          this.clearUtterance()
+          this.echoTail = Math.round(sampleRate * echoTailSeconds)
+        }
         this.interruptible = false
         return
       }
-      if (!['listen', 'listen-live', 'listen-interrupt', 'listen-interrupt-live'].includes(event.data)) return
-      this.interruptible = event.data.startsWith('listen-interrupt')
-      this.preview = event.data.endsWith('-live')
-      this.previewIndex = 0
-      this.frames = []
-      this.length = 0
-      this.voiced = 0
-      this.quiet = 0
+      if (event.data !== 'listen' && event.data !== 'listen-live') return
+      this.interruptible = false
+      this.echoTail = 0
+      this.preview = event.data === 'listen-live'
+      this.clearUtterance()
       this.listening = true
     }
+  }
+
+  clearUtterance() {
+    this.frames = []
+    this.previewIndex = 0
+    this.length = 0
+    this.voiced = 0
+    this.quiet = 0
   }
 
   process(inputs) {
@@ -26,9 +47,12 @@ class ConversationProcessor extends AudioWorkletProcessor {
 
     let power = 0
     for (const sample of samples) power += sample * sample
-    const audible = Math.sqrt(power / samples.length) >= (this.interruptible ? 0.025 : 0.012)
+    const settling = this.echoTail > 0
+    const threshold = this.interruptible || settling ? playbackThreshold : listeningThreshold
+    const audible = Math.sqrt(power / samples.length) >= threshold
+    this.echoTail = Math.max(0, this.echoTail - samples.length)
 
-    this.frames.push(samples.slice())
+    this.frames.push(settling && !audible ? new Float32Array(samples.length) : samples.slice())
     this.length += samples.length
     if (audible) {
       this.voiced += samples.length
@@ -45,7 +69,7 @@ class ConversationProcessor extends AudioWorkletProcessor {
         this.quiet = 0
         while (this.length > sampleRate * 0.25) this.length -= this.frames.shift().length
       }
-      if (this.voiced < sampleRate * 0.24) return true
+      if (this.voiced < sampleRate * interruptionSeconds) return true
       this.interruptible = false
       this.port.postMessage({ interrupt: true })
     }
@@ -78,11 +102,7 @@ class ConversationProcessor extends AudioWorkletProcessor {
       this.listening = false
       this.port.postMessage(utterance, [utterance.buffer])
     }
-    this.frames = []
-    this.previewIndex = 0
-    this.length = 0
-    this.voiced = 0
-    this.quiet = 0
+    this.clearUtterance()
     return true
   }
 }

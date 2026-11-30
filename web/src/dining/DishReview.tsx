@@ -1,34 +1,43 @@
 import { useRef, useState } from 'react'
 import { dishPhoto } from './menuPresentation'
 import { VoiceWave } from './VoiceWave'
-import { money, type SharedDishReview, type OrderReviewTarget } from './order'
+import type { SharedDishReview, OrderReviewTarget } from './order'
 
 interface DishReviewProps {
   dishes: OrderReviewTarget[]
-  bill: number
+  billStatus: string
+  onViewBill?: () => void
   reviews: Record<string, SharedDishReview>
   onShare: (dishId: string, review: SharedDishReview) => void
   onTranscript: (context: string, text: string) => void
   onDone: () => void
 }
 
-export function DishReview({ dishes, bill, reviews, onShare, onTranscript, onDone }: DishReviewProps) {
-  const [selected, setSelected] = useState(dishes[0]?.key ?? '')
+export function DishReview({ dishes, billStatus, onViewBill, reviews, onShare, onTranscript, onDone }: DishReviewProps) {
+  const [showDishes, setShowDishes] = useState(false)
+  const [selected, setSelected] = useState('')
+  const selectedDish = dishes.find(target => target.key === selected)
+  const shared = dishes.some(target => reviews[target.key])
   return <section className="fooda-panel">
-    <p role="status">Bill settled · {money(bill)}</p>
-    <h1>How was your dish?</h1>
-    <div className="fooda-review-grid" aria-label="Dishes you ordered">
+    <p role="status">{billStatus}</p>
+    <h1>How was your meal?</h1>
+    <p>Chulbuly would love to hear how your food was.</p>
+    {!showDishes && dishes.length > 0 && <button onClick={() => setShowDishes(true)}>{shared ? 'See your dishes' : 'Leave a review'}</button>}
+    {showDishes && <div className="fooda-review-grid" role="group" aria-label="Dishes you ordered">
       {dishes.map(({ key, orderIndex, dish }) => <button key={key} className="fooda-review-dish" aria-pressed={selected === key}
         onClick={() => setSelected(key)}>
         {dishPhoto(dish) && <img src={dishPhoto(dish)} alt="" />}
         <span>{dish.name}<small>Order {orderIndex + 1}</small>{reviews[key] && <small>Review shared</small>}</span>
       </button>)}
-    </div>
-    {selected && !reviews[selected] && <ReviewComposer key={selected}
-      dish={dishes.find(target => target.key === selected)?.dish.name ?? ''}
+    </div>}
+    {selectedDish && !reviews[selected] && <ReviewComposer key={selected}
+      dish={selectedDish.dish.name}
       onTranscript={onTranscript} onShare={review => onShare(selected, review)} />}
-    {selected && reviews[selected] && <p role="status">Review shared for this dish.</p>}
-    <button className="fooda-secondary" onClick={onDone}>{Object.keys(reviews).length ? 'Done' : 'Skip review'}</button>
+    {selectedDish && reviews[selected] && <p role="status">Thank you for sharing! Your review helps other diners decide what to try.</p>}
+    <div className="fooda-controls">
+      {onViewBill && <button className="fooda-secondary" onClick={onViewBill}>View bill and pay</button>}
+      <button className="fooda-secondary" onClick={onDone}>{shared ? 'Done' : 'Skip review'}</button>
+    </div>
   </section>
 }
 

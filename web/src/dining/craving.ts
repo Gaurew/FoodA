@@ -1,4 +1,4 @@
-import { canOrder, type Dish } from './menuPresentation'
+import { canOrder, isDrink, type Dish } from './menuPresentation'
 import { money } from './order'
 
 export const dietaryConcern = /\b(allerg\w*|celiac|coeliac|cross.contact|(?:gluten|nut|dairy|shellfish|peanut)[ -]free)\b|एलर्जी|एलर्जिक/i
@@ -26,15 +26,22 @@ export function answerCraving(text: string, menu: Dish[], previousDish?: Dish): 
   const query = text.toLowerCase()
   const tokens: string[] = query.match(/[\p{L}\p{N}]+/gu) ?? []
   const terms = [...new Set(tokens.filter(word => !stopWords.has(word) && word.length > 1))]
-  const vegetarian = tokens.includes('vegetarian') || tokens.includes('veg')
+  const drinks = /\b(?:drinks?|beverages?|something to drink|peene ke liye)\b|ड्रिंक्स?|पीने के लिए|पीने का मन/i.test(text)
+  const nonVegetarian = /\b(?:non[ -]?veg(?:etarian)?|apart from veg)\b|नॉन[ -]?वेज|मांसाहारी/i.test(text)
+  const vegetarian = !nonVegetarian && (tokens.includes('vegetarian') || tokens.includes('veg'))
   const noChicken = /\b(?:no|without|avoid)\s+chicken\b|\bchicken\s+nahi\b/i.test(text)
   const priceQuestion = /\b(price|cost|how much|kitna|kitne|keemat)\b/i.test(text)
   const contextual = previousDish && (priceQuestion || /\b(it|that|this|uska|more)\b/i.test(text))
   const normalizedQuery = ' ' + tokens.join(' ') + ' '
-  const ranked = menu.filter(dish =>
+  const eligible = menu.filter(dish =>
+    (!drinks || isDrink(dish)) &&
+    (!nonVegetarian || drinks || (dish.category !== 'Izi Deals' && !isDrink(dish)
+      && !dish.attributes.some(attribute => attribute === 'vegetarian' || attribute === 'vegan')
+      && /\b(chicken|duck|pork|lamb|buff|beef|fish|prawns?|shrimp|calamari)\b/i.test([dish.name, ...dish.ingredients].join(' ')))) &&
     (!vegetarian || dish.attributes.some(attribute => attribute === 'vegetarian' || attribute === 'vegan')) &&
     (!noChicken || ![dish.name, dish.description, ...dish.ingredients].join(' ').toLowerCase().includes('chicken'))
-  ).map(dish => {
+  )
+  const ranked = eligible.map(dish => {
     const name = dish.name.toLowerCase()
     const aliases = [name, ...dish.aliases.map(alias => alias.toLowerCase())]
     const exact = aliases.some(alias => {
@@ -51,7 +58,7 @@ export function answerCraving(text: string, menu: Dish[], previousDish?: Dish): 
     return { text: 'I found a few dishes that match. Which one did you mean?', dishes: exact.slice(0, 3).map(match => match.dish) }
   }
 
-  const named = exact[0]?.dish ?? (contextual && !vegetarian && !noChicken && !ranked.length ? previousDish : undefined)
+  const named = exact[0]?.dish ?? (contextual && eligible.includes(previousDish) && !ranked.length ? previousDish : undefined)
   if (named) {
     const modifier = named.modifiers.find(choice => choice.label.toLowerCase().split(/\s+/).some(word => word.length > 3 && tokens.includes(word)))
     if (priceQuestion && modifier) {
@@ -64,7 +71,8 @@ export function answerCraving(text: string, menu: Dish[], previousDish?: Dish): 
     return { text: `${named.name}. ${priceQuestion ? price : details}${availability}`, dishes: [named] }
   }
 
-  const suggestions = ranked.filter(match => canOrder(match.dish)).slice(0, 3).map(match => match.dish)
+  const matches = ranked.length ? ranked.map(match => match.dish) : drinks || nonVegetarian ? eligible : []
+  const suggestions = matches.filter(canOrder).slice(0, 3)
   return suggestions.length
     ? { text: 'Here are a few menu matches. I’ve included what the menu says about each one.', dishes: suggestions }
     : { text: 'I couldn’t find a clear match. Try a dish name, an ingredient, or a preference like “crispy vegetarian”.', dishes: [] }

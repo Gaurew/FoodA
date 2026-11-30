@@ -106,7 +106,8 @@
 .landing-footer span { margin-right: auto; }
 .landing-footer a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: .2em; }
 
-.fooda-demo .fooda-tabs { margin: 10px 0 22px; gap: 4px; }
+.fooda-guest-shell { display: flex; flex-direction: column; }
+.fooda-demo .fooda-tabs { order: -1; margin: 10px 0 22px; gap: 4px; }
 .fooda-demo .fooda-tabs button.ui-button { gap: 8px; }
 .fooda-demo .fooda-tabs button:has(.tab-count) { column-gap: 24px; }
 .fooda-demo .fooda-tabs button[aria-current="page"] { background: var(--lime); color: var(--green); }
@@ -218,22 +219,53 @@
 .fooda-demo .fooda-dish p { margin: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--text-small); }
 .fooda-dish small, .dish-options, .fooda-quote { color: var(--muted); font-size: var(--text-small); }
 .fooda-dish small:empty { display: none; }
+.dish-photo-credit { text-decoration: underline; text-underline-offset: 2px; }
 .fooda-dish summary { display: list-item; padding-block: 11px; min-height: 44px; box-sizing: border-box; cursor: pointer; }
 .dish-options ul { margin: 5px 0; padding-left: 20px; }
 .fooda-dish-body > .ui-button, .fooda-dish-body > .fooda-added { margin-top: auto; }
 
-.fooda-demo .craving-voice { padding: clamp(22px, 4cqw, 40px); gap: clamp(20px, 4cqw, 44px); }
-.fooda-demo .craving-voice h1 { margin-bottom: 14px; }
-.fooda-demo .craving-voice .fooda-mic { display: inline-grid; place-items: center; }
-.fooda-demo .craving-voice .fooda-voice-prompt p { margin: 12px 0 0; color: var(--muted); font-size: var(--text-small); }
-.craving-intro { display: flex; align-items: center; gap: 8px; }
-.fooda-demo .craving-intro p { max-width: 42ch; margin: 0; }
+.dining-craving { display: grid; align-content: start; gap: 12px; }
+.craving-voice {
+  display: grid;
+  gap: 14px;
+  padding: clamp(12px, 3cqw, 22px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+}
+.craving-voice[data-active="true"] { background: var(--lime); }
+.craving-voice-header, .craving-voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.craving-voice-header { justify-content: space-between; }
+.fooda-demo .craving-voice h1 { margin: 0; text-align: start; text-wrap: wrap; }
+.fooda-demo button.craving-toggle { min-inline-size: 9rem; background: var(--green); color: white; }
+.fooda-demo button.craving-toggle:hover:not(:disabled) { background: var(--green-hover); }
+.craving-toggle .fooda-wave { height: 18px; gap: 2px; flex-shrink: 0; }
+.craving-toggle .fooda-wave i { width: 2px; height: 7px; }
+.craving-toggle .fooda-wave i:nth-child(2n) { height: 12px; }
+.craving-toggle .fooda-wave i:nth-child(3) { height: 16px; }
 .craving-form { display: grid; justify-items: start; gap: 12px; width: 100%; }
-.craving-form textarea { width: 100%; }
-.craving-suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
-.fooda-demo .craving-transcript { color: var(--muted); margin-top: 16px; overflow-wrap: anywhere; }
-.craving-reply { margin: 12px 0; max-width: 65ch; }
-.craving-reply:empty { display: none; }
+.fooda-demo .craving-form textarea { box-sizing: border-box; width: 100%; min-height: 64px; }
+.craving-suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
+.craving-cart { justify-self: start; }
+.fooda-demo .craving-notice { margin: 0; color: var(--muted); font-size: var(--text-small); }
+.craving-result { display: flex; align-items: start; gap: 4px; }
+.craving-result:has(.craving-reply:empty) { display: none; }
+.craving-reply { max-width: 65ch; overflow-wrap: anywhere; }
+.craving-transcript { border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-small); }
+.craving-transcript summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.craving-transcript summary::-webkit-details-marker { display: none; }
+.craving-transcript[open] svg { transform: rotate(180deg); }
+.fooda-demo .craving-transcript p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.craving-exchanges { max-height: 20rem; overflow-y: auto; list-style: none; padding: 0; margin: 0; }
+.craving-exchanges li { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.craving-exchanges li:last-child { border-bottom: 0; }
 
 .fooda-demo .fooda-cart-line p { margin: 2px 0 8px; }
 .fooda-demo .fooda-empty-cart { padding-block: clamp(32px, 7cqw, 64px); text-align: center; }
@@ -249,6 +281,7 @@
   margin-inline: auto;
 }
 .visit-back { margin-bottom: 8px; }
+.fooda-demo .visit-back .ui-button { padding-inline: 8px; }
 .fooda-staff-handoff { margin-bottom: 12px; }
 .staff-desk-heading h1 { margin: 0; }
 .staff-desk-nav { display: flex; flex-wrap: wrap; gap: 14px; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
@@ -289,17 +322,21 @@
   .fooda-demo .landing-location { margin: 12px 0 0; }
   .landing-footer { gap: 0 14px; }
   .landing-footer span { width: 100%; }
-  .fooda-demo .fooda-tabs { margin-block: 0; gap: 4px; }
+  .fooda-demo .fooda-tabs { order: 1; margin-block: 0; gap: 4px; }
+  .fooda-demo .fooda-tabs { padding-block-end: calc(5px + env(safe-area-inset-bottom)); }
   .fooda-demo .fooda-tabs button.ui-button { position: relative; flex-direction: column; row-gap: 2px; padding: 4px; font-size: .75rem; font-weight: 500; }
   .fooda-demo .fooda-tabs .ui-button svg { width: 17px; height: 17px; }
   .fooda-screen { padding-top: 14px; }
+  .fooda-screen:has(> .visit-back) { padding-top: 4px; }
+  .visit-back { margin-bottom: 4px; }
   .dining-actions > button { flex: 1 1 auto; }
   .menu-category { flex: 0 1 auto; }
   .menu-groups { flex: 1 1 auto; }
   .menu-groups > button { flex: 1 1 0; }
   .fooda-menu { grid-template-columns: minmax(0, 1fr); }
-  .fooda-demo .craving-voice { padding: 20px 16px; gap: 16px; }
-  .craving-input { padding-top: 14px; border-top: 1px solid var(--line); }
+  .craving-voice-header { display: grid; }
+  .craving-voice-controls .ui-button { padding-inline: 10px; }
+  .fooda-demo .menu-search input { font-size: 16px; }
   .fooda-demo .fooda-cart-line > .fooda-row { gap: 8px; }
   .fooda-cart-line .fooda-row .fooda-controls { gap: 3px; }
   .fooda-demo .fooda-checkout {

@@ -1,7 +1,6 @@
-import { selectedCatalog } from '../../catalog'
-
 export type DraftLine = { item_id: string; quantity: number; mild: number }
 export type CartEdit = DraftLine & { operation: 'add' | 'set' }
+export type SharedComment = { item_id: string; text: string }
 
 export type SpokenReply = {
   text: string
@@ -14,11 +13,11 @@ export type SpokenReply = {
 }
 
 export function dinerGreeting(restaurant: string) {
-  return `Hi! ${restaurant} में आपका welcome है। मैं Chulbuly हूँ। बताइए, आज क्या खाने या पीने का मन है?`
+  return `Hi! ${restaurant} में आपका स्वागत है। मैं Chulbuly हूँ। Menu के बारे में कुछ पूछना हो, तो बताइए।`
 }
 
 export async function voiceRequest<T>(path: string, body: object | Blob, signal: AbortSignal, requestId?: string): Promise<T> {
-  const response = await fetch('/api/demo/voice/' + path + '?catalog=' + selectedCatalog, {
+  const response = await fetch('/api/demo/voice/' + path, {
     method: 'POST',
     headers: {
       'Content-Type': body instanceof Blob ? body.type : 'application/json',

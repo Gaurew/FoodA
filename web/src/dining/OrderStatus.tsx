@@ -39,9 +39,11 @@ export function OrderStatus({
   </article>)}
   <div className="fooda-order-actions">{paid ? <div className="fooda-row"><strong>Bill settled · {money(bill)}</strong><button onClick={onReview}>Leave a review</button></div>
     : <div className="fooda-controls">
-      {!billSent && <button className="fooda-secondary fooda-add-order" onClick={onAddOrder}>{tickets.length ? 'Add another order' : 'Browse menu'}</button>}
+      {!billSent && !requestedBill && <button className="fooda-secondary fooda-add-order" onClick={onAddOrder}>{tickets.length ? 'Add another order' : 'Browse menu'}</button>}
       <button className="fooda-secondary" disabled={called} onClick={onCallStaff}>{called ? 'Staff requested' : staffSent ? 'Staff sent · Call again' : 'Call staff'}</button>
-      {billSent ? <button onClick={onPayment}>View bill and pay</button> : tickets.length > 0 && <button disabled={!canRequestBill || requestedBill} onClick={onRequestBill}>{requestedBill ? 'Bill requested · ' + money(bill) : 'Request bill'}</button>}
+      {billSent ? <button onClick={onPayment}>View bill and pay</button> : requestedBill ? <p role="status">Bill requested</p>
+        : tickets.length > 0 && <button disabled={!canRequestBill} onClick={onRequestBill}>Get the bill</button>}
+      {requestedBill && <button className="fooda-secondary" onClick={onReview}>Leave a review</button>}
     </div>}
     {tickets.length > 0 && !paid && !billSent && !canRequestBill && <p>You can request the bill once all orders are served.</p>}
   </div>

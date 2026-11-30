@@ -1,30 +1,37 @@
-import fixture from '../../contracts/demo-catalog.json'
 import izipizi from '../../contracts/izipizi-catalog.json'
+import izipiziFeedback from '../../contracts/izipizi-feedback.json'
 
-type MenuItem = (typeof fixture.items)[number]
-export type Catalog = Omit<typeof fixture, 'restaurant' | 'items'> & {
-  restaurant: typeof fixture.restaurant & { location?: string | null }
-  items: (Omit<MenuItem, 'price_rupees' | 'available'> & {
-    price_rupees: string | null
+type MenuItem = (typeof izipizi.items)[number]
+export type Catalog = Omit<typeof izipizi, 'restaurant' | 'items' | 'sample_feedback'> & {
+  restaurant: Omit<typeof izipizi.restaurant, 'location'> & { location?: string | null }
+  items: (Omit<MenuItem, 'available' | 'category' | 'preparation_notes'> & {
     available: boolean | null
     category?: string | null
+    preparation_notes: string | null
   })[]
+  sample_feedback: { id: string; item_id: string; kind: string; label: string; text: string }[]
 }
 
 export const useMockCatalog = import.meta.env.MODE === 'mock'
 
 export async function loadCatalog(signal: AbortSignal): Promise<Catalog> {
   if (useMockCatalog) {
-    return selectedCatalog === 'izipizi' ? izipizi : fixture
+    return {
+      ...izipizi,
+      sample_feedback: izipiziFeedback.map(sample => ({
+        id: 'sample_' + sample.item_id,
+        item_id: sample.item_id,
+        kind: 'seeded_feedback',
+        label: `Sample feedback · ${sample.would_recommend} of ${sample.responses} would recommend`,
+        text: sample.text,
+      })),
+    }
   }
 
-  const response = await fetch('/api/demo/catalog?catalog=' + selectedCatalog, { signal })
+  const response = await fetch('/api/demo/catalog', { signal })
   if (!response.ok) {
     throw new Error('The menu is unavailable.')
   }
 
   return response.json()
 }
-
-export const demoTables = fixture.tables
-export const selectedCatalog = new URLSearchParams(window.location.search).get('catalog') === 'demo' ? 'demo' : 'izipizi'

@@ -35,7 +35,8 @@ function pcmRecording(samples: Float32Array, sourceRate: number, wav = false) {
 
 const loadedProcessors = new WeakMap<AudioContext, Promise<void>>()
 
-export type PlayInterruptibly = (play: () => Promise<void>) => Promise<void>
+type PlayAudio = (onPlaybackStart: () => void) => Promise<void>
+export type PlayInterruptibly = (play: PlayAudio) => Promise<void>
 
 export async function listenForTurns(
   context: AudioContext,
@@ -43,7 +44,7 @@ export async function listenForTurns(
   onListening: () => void,
   onAudio: (audio: Blob, playInterruptibly: PlayInterruptibly) => Promise<void>,
   onInputLost: () => void,
-  greeting?: Promise<void>,
+  greeting?: PlayAudio,
   onCaption?: (text: string) => void,
   onInterrupt?: () => void,
 ) {
@@ -86,23 +87,27 @@ export async function listenForTurns(
 
   let captureVersion = 0
 
-  function listen(duringPlayback = false) {
+  function listen() {
     if (signal.aborted) return
     captions = onCaption ? liveCaptions(onCaption) : undefined
     captureVersion++
-    const mode = duringPlayback ? 'listen-interrupt' : 'listen'
-    processor?.port.postMessage(captions ? mode + '-live' : mode)
-    if (!duringPlayback) onListening()
+    processor?.port.postMessage(captions ? 'listen-live' : 'listen')
+    onListening()
   }
 
   const monitorPlayback: PlayInterruptibly = async play => {
     if (signal.aborted) return
-    listen(true)
+    listen()
     const version = captureVersion
+    let started = false
     try {
-      await play()
+      await play(() => {
+        if (signal.aborted || captureVersion !== version) return
+        started = true
+        processor?.port.postMessage('playback-started')
+      })
     } finally {
-      if (!signal.aborted && captureVersion === version) {
+      if (started && !signal.aborted && captureVersion === version) {
         processor?.port.postMessage('playback-ended')
         onListening()
       }
@@ -126,6 +131,7 @@ export async function listenForTurns(
         return
       }
       const version = ++captureVersion
+      onInterrupt?.()
       captions?.close()
       try {
         const audio = new Blob([pcmRecording(event.data, context.sampleRate, true)], { type: 'audio/wav' })
@@ -138,7 +144,7 @@ export async function listenForTurns(
     }
     input.connect(processor).connect(context.destination)
     signal.addEventListener('abort', dispose, { once: true })
-    if (greeting) await monitorPlayback(() => greeting)
+    if (greeting) await monitorPlayback(greeting)
     else listen()
   } catch (error) {
     dispose()

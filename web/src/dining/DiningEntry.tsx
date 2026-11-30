@@ -2,18 +2,14 @@ import { ArrowRight, MapPin, Mic } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { dishPhoto, type Dish } from './menuPresentation'
 
-export function DiningEntry({ restaurant, table, location, hero, onStart, onStaff, izipizi }: {
+export function DiningEntry({ restaurant, table, location, hero, onStart, onStaff }: {
   restaurant: string
   table?: string
   location?: string | null
   hero?: Dish
   onStart: () => void
   onStaff: () => void
-  izipizi: boolean
 }) {
-  const catalogQuery = new URLSearchParams({ catalog: izipizi ? 'demo' : 'izipizi' })
-  if (new URLSearchParams(window.location.search).get('preview') === '1') catalogQuery.set('preview', '1')
-
   return <section className="dining-landing">
     <div className="landing-feature">
       <div className="landing-copy">
@@ -26,13 +22,11 @@ export function DiningEntry({ restaurant, table, location, hero, onStart, onStaf
       </div>
       {hero && <figure className="landing-image">
         <img src={dishPhoto(hero)} alt="" fetchPriority="high" />
-        <figcaption>{hero.name} <span>Illustrative photo</span></figcaption>
       </figure>}
     </div>
     <footer className="landing-footer">
-      <span>{izipizi ? 'Published menu snapshot' : 'Fictional café'}</span>
-      <a href={'/?' + catalogQuery.toString()}>{izipizi ? 'Juniper Café' : 'Izipizi Street'}</a>
-      <a href={izipizi ? '/staff' : '/staff?catalog=demo'} onClick={event => { event.preventDefault(); onStaff() }}>Staff preview</a>
+      <span>Published menu snapshot</span>
+      <a href="/staff" onClick={event => { event.preventDefault(); onStaff() }}>Staff preview</a>
     </footer>
   </section>
 }
@@ -56,7 +50,7 @@ export function DiningHome({ onCraving, onMenu, features, onFeature }: {
       <h2 id="on-the-menu">On the menu</h2>
       <div className="feature-grid">{features.map(dish => <button type="button" className="feature-card" key={dish.id} onClick={() => onFeature(dish)}>
         <img src={dishPhoto(dish)} alt="" />
-        <span>{dish.name}<small>Illustrative photo</small></span>
+        <span>{dish.name}</span>
       </button>)}</div>
     </section>}
   </section>

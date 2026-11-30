@@ -12,15 +12,16 @@ const destinations = {
   review: { label: 'Review', Icon: Star },
 }
 
-export function VisitNavigation({ screen, billSent, paid, cartCount, onNavigate }: {
+export function VisitNavigation({ screen, billSent, paid, requestedBill, cartCount, onNavigate }: {
   screen: Screen
   billSent: boolean
   paid: boolean
+  requestedBill: boolean
   cartCount: number
   onNavigate: (screen: Screen) => void
 }) {
   return <nav className="fooda-tabs" aria-label="Visit navigation">
-    {visitNavigation({ billSent, paid }).map(destination => {
+    {visitNavigation({ billSent, paid, requestedBill }).map(destination => {
       const { label, Icon } = destinations[destination]
       const count = destination === 'cart' ? cartCount : 0
 

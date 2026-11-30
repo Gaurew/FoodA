@@ -1,11 +1,20 @@
 import { dietaryConcern } from './craving'
 import { canOrder, type Dish } from './menuPresentation'
 import { OrderStage, type DemoOrder, type DemoPayment, type LineItem, type SharedDishReview } from './order'
-import type { CartEdit } from './voice/voiceApi'
+import type { CartEdit, DraftLine } from './voice/voiceApi'
 
 type Quantities = Record<string, number>
 type Notes = Record<string, string>
 type Cart = { lines: Quantities; notes: Notes }
+
+export function voiceCartSnapshot(lines: Quantities): DraftLine[] {
+  const ids = new Set(Object.keys(lines).map(key => key.split(':')[0]))
+  return [...ids].flatMap(item_id => {
+    const mild = lines[item_id + ':mild'] ?? 0
+    const quantity = (lines[item_id] ?? 0) + mild
+    return quantity > 0 && quantity <= 20 ? [{ item_id, quantity, mild }] : []
+  }).slice(0, 20)
+}
 
 export function newVisit(table = '') {
   return {
@@ -47,14 +56,16 @@ function updateQuantity(cart: Cart, key: string, delta: number): Cart {
 
 export function diningVisit(menu: Dish[]) {
   const available = new Map(menu.filter(canOrder).map(dish => [dish.id, dish]))
-  const ramen = available.get('ramen_chicken')
+  const hasMildOption = (dish: Dish) => dish.modifiers.some(modifier => modifier.id === 'mild' && Number(modifier.price_rupees) === 0)
 
   function lineItems(lines: Quantities, notes: Notes = {}): LineItem[] {
     return Object.entries(lines).flatMap(([key, qty]) => {
       const [id, modifier] = key.split(':')
       const dish = available.get(id)
       return dish && qty > 0
-        ? [{ key, name: dish.name + (modifier ? ' · Mild' : ''), qty, price: Number(dish.price_rupees), note: notes[key] }]
+        ? [{ key, name: dish.name + (modifier ? ' · Mild' : ''), qty, price: Number(dish.price_rupees),
+            note: [...new Set([modifier === 'mild' && !hasMildOption(dish) ? 'Please prepare mild' : '',
+              ...notes[key]?.split('. ') ?? []].filter(Boolean))].join('. ') }]
         : []
     })
   }
@@ -65,7 +76,7 @@ export function diningVisit(menu: Dish[]) {
   }
 
   function orderingBlocked(visit: Visit) {
-    return visit.bill === 'sent' || visit.bill === 'paid' || cartNeedsStaff(visit)
+    return visit.bill !== 'idle' || cartNeedsStaff(visit)
   }
 
   function allOrdersServed(visit: Visit) {
@@ -80,13 +91,27 @@ export function diningVisit(menu: Dish[]) {
     return !!visit.table && !orderingBlocked(visit) && lineItems(visit.cart.lines).length > 0
   }
 
-  function canAddVoiceChoices(visit: Visit, edits: CartEdit[]) {
-    return !!visit.table && !orderingBlocked(visit) && edits.every(edit => {
+  function voiceChoices(visit: Visit, edits: CartEdit[]) {
+    if (!visit.table || orderingBlocked(visit) || !edits.length) return
+    const lines = { ...visit.cart.lines }
+    for (const edit of edits) {
       const dish = available.get(edit.item_id)
-      return dish && edit.operation === 'add' && Number.isInteger(edit.quantity) && edit.quantity >= 1 && edit.quantity <= 20
-        && Number.isInteger(edit.mild) && edit.mild >= 0 && edit.mild <= edit.quantity
-        && (edit.mild === 0 || dish.modifiers.some(modifier => modifier.id === 'mild' && Number(modifier.price_rupees) === 0))
-    })
+      if (!dish || !['add', 'set'].includes(edit.operation) || !Number.isInteger(edit.quantity)
+        || edit.quantity < (edit.operation === 'set' ? 0 : 1) || edit.quantity > 20
+        || !Number.isInteger(edit.mild) || edit.mild < 0 || edit.mild > edit.quantity
+        || (edit.mild > 0 && dish.id !== 'soup_noodles_tori_paitan_ramen' && !hasMildOption(dish))) return
+      const mildKey = edit.item_id + ':mild'
+      const regular = (edit.operation === 'add' ? lines[edit.item_id] ?? 0 : 0) + edit.quantity - edit.mild
+      const mild = (edit.operation === 'add' ? lines[mildKey] ?? 0 : 0) + edit.mild
+      if (regular + mild > 20) return
+      lines[edit.item_id] = regular
+      lines[mildKey] = mild
+    }
+    return lines
+  }
+
+  function canAddVoiceChoices(visit: Visit, edits: CartEdit[]) {
+    return voiceChoices(visit, edits) !== undefined
   }
 
   function reduce(visit: Visit, action: VisitAction): Visit {
@@ -96,27 +121,14 @@ export function diningVisit(menu: Dish[]) {
       case 'quantity':
         return { ...visit, cart: updateQuantity(visit.cart, action.key, action.delta) }
       case 'voice-choices': {
-        if (!canAddVoiceChoices(visit, action.edits)) return visit
-        const lines = { ...visit.cart.lines }
-        for (const { item_id, quantity, mild } of action.edits) {
-          lines[item_id] = (lines[item_id] ?? 0) + quantity - mild
-          const mildKey = item_id + ':mild'
-          if (mild) lines[mildKey] = (lines[mildKey] ?? 0) + mild
-        }
+        const lines = voiceChoices(visit, action.edits)
+        if (!lines) return visit
         const notes = Object.fromEntries(Object.entries(visit.cart.notes).filter(([key]) => lines[key] > 0))
         return { ...visit, cart: { lines, notes } }
       }
       case 'cart-note': {
         const { key, text } = action
         const { cart } = visit
-        if (ramen && key === ramen.id && /^make (?:that )?two,? one mild[.!]?$/i.test(text)) {
-          return { ...visit, cart: { ...cart, lines: { ...cart.lines, [key]: 1, [key + ':mild']: 1 } },
-            notice: 'Cart updated to one regular and one mild bowl.' }
-        }
-        if (ramen && key === ramen.id && /^make one bowl mild[.!]?$/i.test(text)) {
-          return { ...visit, cart: updateQuantity(updateQuantity(cart, key, -1), key + ':mild', 1),
-            notice: 'One bowl changed to mild.' }
-        }
         return { ...visit, cart: { ...cart, notes: { ...cart.notes, [key]: text } } }
       }
       case 'order-request':
@@ -143,11 +155,16 @@ export function diningVisit(menu: Dish[]) {
       case 'send-bill':
         return canSendBill(visit) ? { ...visit, bill: 'sent' } : visit
       case 'settle-bill':
-        return { ...visit, bill: 'paid' }
+        return visit.bill === 'sent' ? { ...visit, bill: 'paid' } : visit
       case 'payment':
         return { ...visit, payment: action.payment }
-      case 'review':
+      case 'review': {
+        if (visit.bill === 'idle' || visit.reviews[action.key] || !action.review.text.trim()) return visit
+        const [index, id] = action.key.split(':')
+        const order = visit.orders[Number(index)]
+        if (order?.stage !== OrderStage.Served || !Object.entries(order.lines).some(([key, qty]) => qty > 0 && key.split(':')[0] === id)) return visit
         return { ...visit, reviews: { ...visit.reviews, [action.key]: action.review } }
+      }
       case 'notice':
         return { ...visit, notice: action.notice }
     }
