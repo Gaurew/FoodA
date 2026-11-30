@@ -6,6 +6,8 @@
 
 ## Completed
 
+- Prepared a single-service Railway image for the hosted walkthrough. The root Dockerfile builds production Vite assets and runs FastAPI with those assets at the same origin; SQLite defaults to `/data/fooda.sqlite3` for a Railway volume. The production web build, Docker image build, in-container `/`, `/staff`, `/api/health`, `/api/demo/catalog`, and configured voice status checks passed. All 107 backend tests and 45 subtests passed. Railway deployment, its persistent volume, real Sarvam call, and phone microphone flow remain unverified. Next: connect the repository to Railway, mount `/data`, set `SARVAM_API_KEY`, generate HTTPS domain, and run the live checks.
+
 - Confirmed the discovery decisions in the [ledger](decisions.md) and prepared the [planning documents](../README.md).
 - Added separate FastAPI and React + Vite workspaces, dependency lockfiles, a same-origin Compose setup, and a persistent SQLite demo catalog.
 - Added a shared menu fixture and [proposed visit and ordering exchanges](../contracts/ordering-examples.json). The frontend has a standalone mock mode for working against the fixture.

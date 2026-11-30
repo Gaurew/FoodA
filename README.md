@@ -4,6 +4,12 @@ FoodA is a planned voice-first dining prototype for independent restaurants and 
 
 The local stack serves the clickable diner and staff walkthrough with a labeled demo menu from SQLite. See the [current milestone](docs/progress.md) for feature and verification status.
 
+## Deploy the hosted walkthrough on Railway
+
+The repository-root `Dockerfile` builds the production Vite site and serves it from the FastAPI process at one origin. Deploy one Railway service from this repository with the root directory `/` and the detected root Dockerfile. Add a persistent Railway volume mounted at `/data` and set `SARVAM_API_KEY` in the service's Variables tab. Railway supplies `PORT`; the container listens on it. In Settings → Public Networking, generate a domain. Check `/api/health` for `{"status":"ok"}` and `/api/demo/voice` for `{"enabled":true}`, then open `/?table=table_1` on a phone and try a spoken menu question. Keep the key in Railway variables, never in Git or browser build variables.
+
+This is a public rehearsal: diner visits, orders, staff actions, and reviews still live in browser memory, and the staff view is a preview without production sign-in. The volume preserves the SQLite demo catalog. Do not use this deployment for real restaurant operations. The existing Vercel deployment built with `--mode mock` remains a static fallback until its domain is moved or redirected to the Railway service.
+
 ## Start the local stack
 
 With Docker and Docker Compose running, use the repository root:
