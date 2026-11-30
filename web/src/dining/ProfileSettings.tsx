@@ -7,11 +7,12 @@ interface ProfileSettingsProps {
   onSignOut: () => void
   unpaid: boolean
   onViewOrders: () => void
-  onSwitchView: () => void
+  onSwitchView?: () => void
+  onCompare?: () => void
   onOpenHistory: () => void
 }
 
-export function ProfileSettings({ staff, demo, signedIn, onSignOut, unpaid, onViewOrders, onSwitchView, onOpenHistory }: ProfileSettingsProps) {
+export function ProfileSettings({ staff, demo, signedIn, onSignOut, unpaid, onViewOrders, onSwitchView, onCompare, onOpenHistory }: ProfileSettingsProps) {
   const [open, setOpen] = useState(false)
   const avatar = useRef<HTMLButtonElement>(null)
 
@@ -33,10 +34,14 @@ export function ProfileSettings({ staff, demo, signedIn, onSignOut, unpaid, onVi
         <button className="fooda-secondary fooda-profile-close" aria-label="Close profile settings"
           onClick={closeSettings}>×</button>
       </div>
-      {demo && <button className="fooda-secondary" onClick={() => {
+      {demo && onSwitchView && <button className="fooda-secondary" onClick={() => {
         setOpen(false)
         onSwitchView()
       }}>{staff ? 'Switch to diner view' : 'Switch to staff preview'}</button>}
+      {demo && onCompare && <button className="fooda-secondary" onClick={() => {
+        setOpen(false)
+        onCompare()
+      }}>Side-by-side demo</button>}
       {!staff && signedIn && <button className="fooda-secondary" aria-haspopup="dialog" onClick={onOpenHistory}>
         Transcript history
       </button>}

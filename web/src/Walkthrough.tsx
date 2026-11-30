@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ArrowLeft, Utensils } from 'lucide-react'
 import { useMockCatalog, type Catalog } from './catalog'
@@ -26,7 +27,14 @@ import './dining-experience.css'
 
 type VisitHistoryEntry = { diningScreen: Screen; visitKey: number; previousDiningScreen?: Screen }
 
-export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boolean }) {
+export function Walkthrough({ catalog, hosted, split, staffViewport, onOpenSplit, onCloseSplit }: {
+  catalog: Catalog
+  hosted: boolean
+  split: boolean
+  staffViewport: HTMLDivElement | null
+  onOpenSplit: () => void
+  onCloseSplit: () => void
+}) {
   const [screen, setScreen] = useState<Screen>('welcome')
   const [autoListen, setAutoListen] = useState(false)
   const [welcomePlayed, setWelcomePlayed] = useState(false)
@@ -56,7 +64,7 @@ export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boo
     setScreen(next)
     scrollToTop()
   }
-  const [staff, setStaff] = useState(() => !usePhoneSignIn && window.location.pathname === '/staff')
+  const [staff, setStaff] = useState(() => !split && !usePhoneSignIn && window.location.pathname === '/staff')
   const [signedIn, signIn] = useState(false)
   const [dinerSignedIn, setDinerSignedIn] = useState(false)
   useEffect(() => {
@@ -128,7 +136,7 @@ export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boo
     const syncRoute = (event: PopStateEvent) => {
       goingBack.current = false
       setHistoryOpen(false)
-      const nextStaff = !usePhoneSignIn && window.location.pathname === '/staff'
+      const nextStaff = !split && !usePhoneSignIn && window.location.pathname === '/staff'
       setStaff(nextStaff)
       if (nextStaff || !dinerSignedIn) return
       const destinations: Screen[] = visitNavigation({ billSent, paid, requestedBill })
@@ -145,7 +153,7 @@ export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boo
       window.removeEventListener('popstate', syncRoute)
       window.history.scrollRestoration = restoreScroll
     }
-  }, [billSent, dinerSignedIn, paid, requestedBill])
+  }, [billSent, dinerSignedIn, paid, requestedBill, split])
 
   function showStaff(next: boolean) {
     const historyState = next ? null : { diningScreen: screen, visitKey: visitHistoryKey.current }
@@ -246,35 +254,42 @@ export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boo
       onQuantity={delta => changeQuantity(dish.id, delta)} />
   }
 
-  return <main ref={root} className="fooda-demo">
-    <header className="fooda-header">
-      <div className="dining-brand"><span aria-hidden="true"><Utensils size={18} /></span><strong>Chulbuly</strong></div>
-      {(staff || dinerSignedIn) && <>
-        <p className="fooda-context"><strong>{catalog.restaurant.name}</strong>{table && <span>{table}</span>}</p>
-        <ProfileSettings staff={staff} signedIn={dinerSignedIn} onSignOut={signOutDiner}
-          demo={!usePhoneSignIn} unpaid={unpaid} onViewOrders={() => go('order')}
-          onSwitchView={() => staff ? resumeDiner() : showStaff(true)} onOpenHistory={() => setHistoryOpen(true)} />
-      </>}
-    </header>
-    {!staff && dinerSignedIn && historyOpen && <TranscriptHistory entries={transcripts}
-      onClear={() => setTranscripts([])} onClose={() => setHistoryOpen(false)} />}
-    {staff ? <StaffDesk signedIn={signedIn} table={table} firstTable={tables[0].label}
+  const staffDesk = <StaffDesk signedIn={split || signedIn} table={table} firstTable={(split ? entryTable : undefined)?.label ?? tables[0].label}
       tickets={tickets} now={now} reviews={visitReviews} called={visit.staff === 'requested'} requestedBill={requestedBill} paid={paid} bill={billTotal}
-      onSignIn={() => signIn(true)} onOpenVisit={() => startVisit(tables[0].label)}
-      onDinerView={resumeDiner} onUpdateOrder={updateOrder}
+      onSignIn={() => signIn(true)} onOpenVisit={() => startVisit((split ? entryTable : undefined)?.label ?? tables[0].label)}
+      onDinerView={split ? undefined : resumeDiner} onUpdateOrder={updateOrder}
       billSent={billSent} payment={payment} onSendPaymentStaff={() => dispatch({ type: 'payment', payment: 'staff-sent' })}
       onHandleStaffCall={() => dispatch({ type: 'send-staff' })}
       onSendBill={() => {
         if (!dining.canSendBill(visit)) return
         dispatch({ type: 'send-bill' })
       }}
-      onSettleBill={settleBill} /> : <>
+      onSettleBill={settleBill} />
+
+  return <>
+  <main ref={root} className="fooda-demo">
+    <header className="fooda-header">
+      <div className="dining-brand"><span aria-hidden="true"><Utensils size={18} /></span><strong>Chulbuly</strong></div>
+      {(staff || dinerSignedIn) && <>
+        <p className="fooda-context"><strong>{catalog.restaurant.name}</strong>{table && <span>{table}</span>}</p>
+        <ProfileSettings staff={staff} signedIn={dinerSignedIn} onSignOut={signOutDiner}
+          demo={!usePhoneSignIn} unpaid={unpaid} onViewOrders={() => go('order')}
+          onSwitchView={split ? undefined : () => staff ? resumeDiner() : showStaff(true)}
+          onCompare={split ? undefined : () => {
+            if (staff) resumeDiner()
+            onOpenSplit()
+          }} onOpenHistory={() => setHistoryOpen(true)} />
+      </>}
+    </header>
+    {!staff && dinerSignedIn && historyOpen && <TranscriptHistory entries={transcripts}
+      onClear={() => setTranscripts([])} onClose={() => setHistoryOpen(false)} />}
+    {staff ? staffDesk : <>
       {!dinerSignedIn ? usePhoneSignIn ? <section className="fooda-panel fooda-entry">
         <h1>Welcome to {catalog.restaurant.name}</h1>
         {entryTable ? <PhoneSignIn tableId={entryTable.id} onSignIn={signInDiner} />
           : <p role="alert">This table link is unavailable. Ask staff for the table QR.</p>}
       </section> : <DiningEntry restaurant={catalog.restaurant.name} location={catalog.restaurant.location}
-        table={entryTable?.label} hero={heroDish} onStart={signInDiner} onStaff={() => showStaff(true)} />
+        table={entryTable?.label} hero={heroDish} onStart={signInDiner} onStaff={split ? () => { onCloseSplit(); showStaff(true) } : () => showStaff(true)} />
         : <div className="fooda-guest-shell">
         <div ref={guestScreen} tabIndex={-1} className="fooda-screen" data-screen={screen}>
         {showBack && <div className="visit-back">
@@ -297,7 +312,7 @@ export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boo
           onRequest={text => dispatch({ type: 'order-request', text })}
           blocked={needsStaff} onStaffHelp={() => go('order')} onQuantity={changeQuantity} onEdit={editLine}
           onRefine={openConversation} onBrowse={() => openMenu()} onPlace={placeOrder} />}
-        {screen === 'order' && <OrderStatus tickets={tickets} reviews={visitReviews}
+        {screen === 'order' && <OrderStatus tickets={tickets} trackingTime={split ? now : undefined} reviews={visitReviews}
           paid={paid} called={visit.staff === 'requested'} canRequestBill={canRequestBill} requestedBill={requestedBill} bill={billTotal}
           onReview={() => go('review')} onAddOrder={() => openMenu()}
           staffSent={visit.staff === 'sent'} billSent={billSent} onPayment={() => go('payment')}
@@ -337,4 +352,13 @@ export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boo
       <p className="fooda-notice" role="status">{notice}</p>
     </>}
   </main>
+  {split && staffViewport && createPortal(
+    <main className="fooda-demo">
+      <header className="fooda-header">
+        <div className="dining-brand"><span aria-hidden="true"><Utensils size={18} /></span><strong>Chulbuly</strong></div>
+        <p className="fooda-context"><strong>Staff</strong>{table && <span>{table}</span>}</p>
+      </header>
+      {staffDesk}
+    </main>, staffViewport)}
+  </>
 }

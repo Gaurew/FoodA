@@ -1,8 +1,10 @@
+import { OrderTracker } from './OrderTracker'
 import { OrderReviews } from './OrderReviews'
 import { type OrderTicket, money, type SharedDishReview } from './order'
 
 interface OrderStatusProps {
   tickets: OrderTicket[]
+  trackingTime?: number
   reviews: Record<string, SharedDishReview>
   paid: boolean
   called: boolean
@@ -19,7 +21,7 @@ interface OrderStatusProps {
 }
 
 export function OrderStatus({
-  tickets, reviews, paid, called, requestedBill, canRequestBill, bill,
+  tickets, trackingTime, reviews, paid, called, requestedBill, canRequestBill, bill,
   onReview, onAddOrder, onCallStaff, onRequestBill, staffSent, billSent, onPayment,
 }: OrderStatusProps) {
   return <section className="fooda-panel fooda-orders">
@@ -27,6 +29,7 @@ export function OrderStatus({
   {!tickets.length && <p>Orders you place at this table will appear here.</p>}
   {tickets.map(({ order, lines, reviewTargets }, index) => <article className="fooda-ticket" key={index}>
     <h2>Order {index + 1}</h2>
+    {trackingTime !== undefined && <OrderTracker order={order} now={trackingTime} />}
     {lines.map(line => <div key={line.key}>
             <p>{line.qty} × {line.name}</p>
             {line.note && <p className="fooda-fit">{line.note}</p>}

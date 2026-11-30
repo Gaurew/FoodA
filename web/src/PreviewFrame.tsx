@@ -14,7 +14,13 @@ const devices = [
 
 type Device = (typeof devices)[number]['id']
 
-export function PreviewFrame({ children, voiceUnconfigured }: { children: ReactNode; voiceUnconfigured: boolean }) {
+export function PreviewFrame({ children, voiceUnconfigured, split, onCloseSplit, staffViewportRef }: {
+  children: ReactNode
+  voiceUnconfigured: boolean
+  split: boolean
+  onCloseSplit: () => void
+  staffViewportRef: (node: HTMLDivElement | null) => void
+}) {
   const [device, setDevice] = useState<Device>('phone')
   const [expanded, setExpanded] = useState(() => !window.matchMedia('(max-width: 680px)').matches)
   const [keySetup, setKeySetup] = useState(false)
@@ -26,7 +32,7 @@ export function PreviewFrame({ children, voiceUnconfigured }: { children: ReactN
     if (keySetup && expanded) document.getElementById('preview-sarvam-key')?.focus()
   }, [keySetup, expanded])
 
-  return <div className="preview-shell" data-device={device} data-force-preview={forcePreview || keySetup} data-panel-expanded={expanded}>
+  return <div className="preview-shell" data-device={split ? 'split' : device} data-force-preview={forcePreview || keySetup || split} data-panel-expanded={expanded}>
     <aside className="preview-sidebar" aria-label="Device preview">
       <div className="preview-sidebar-header">
         {expanded && <span>Preview</span>}
@@ -37,7 +43,8 @@ export function PreviewFrame({ children, voiceUnconfigured }: { children: ReactN
       </div>
       <div className="preview-devices" id="preview-devices" role="group" aria-label="Preview device" hidden={!expanded}>
         {devices.map(({ id, label, Icon }) =>
-          <button type="button" key={id} aria-pressed={device === id} onClick={() => {
+          <button type="button" key={id} aria-pressed={!split && device === id} onClick={() => {
+            if (split) onCloseSplit()
             setDevice(id)
             if (window.matchMedia('(max-width: 680px)').matches) {
               setExpanded(false)
@@ -51,8 +58,12 @@ export function PreviewFrame({ children, voiceUnconfigured }: { children: ReactN
       {expanded && !useMockCatalog && <PreviewVoiceKey />}
     </aside>
     <div className="preview-stage">
+      {split && <div className="preview-split-toolbar">
+        <strong>Guest &amp; Staff</strong>
+        <button type="button" onClick={onCloseSplit}>Exit side-by-side</button>
+      </div>}
       <div className="preview-device">
-        <div className="preview-viewport dining-viewport" role="region" aria-label="Dining site preview" tabIndex={0}>
+        <div className="preview-viewport dining-viewport" role="region" aria-label={split ? 'Guest phone' : 'Dining site preview'} tabIndex={0}>
           {voiceUnconfigured && !noticeDismissed && <div className="preview-voice-notice">
             <p role="status"><strong>Voice needs a Sarvam API key.</strong> Add your key to try voice. You can still use the text demo.</p>
             <div>
@@ -63,6 +74,9 @@ export function PreviewFrame({ children, voiceUnconfigured }: { children: ReactN
           {children}
         </div>
       </div>
+      {split && <div className="preview-device">
+        <div ref={staffViewportRef} className="preview-viewport dining-viewport" role="region" aria-label="Staff phone" tabIndex={0} />
+      </div>}
     </div>
   </div>
 }

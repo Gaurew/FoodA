@@ -19,7 +19,7 @@ interface StaffDeskProps {
   bill: number
   onSignIn: () => void
   onOpenVisit: () => void
-  onDinerView: () => void
+  onDinerView?: () => void
   onUpdateOrder: (index: number, update: Partial<DemoOrder>) => void
   onHandleStaffCall: () => void
   onSettleBill: () => void
@@ -34,7 +34,7 @@ export function StaffDesk({
   return <section className="fooda-panel">
     <div className="fooda-row staff-desk-heading">
       <h1>Service desk</h1>
-      <button className="fooda-secondary" onClick={onDinerView}>{table ? 'Resume diner view' : 'Diner view'}</button>
+      {onDinerView && <button className="fooda-secondary" onClick={onDinerView}>{table ? 'Resume diner view' : 'Diner view'}</button>}
     </div>
     {!signedIn ? <button onClick={onSignIn}>Enter staff preview</button> : <>
       <div className="fooda-row">

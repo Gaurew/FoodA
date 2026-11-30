@@ -6,12 +6,15 @@ import '@fontsource-variable/fraunces'
 import './styles.css'
 import { Walkthrough } from './Walkthrough'
 import { PreviewFrame } from './PreviewFrame'
+import { usePhoneSignIn } from './dining/PhoneSignIn'
 import { Button } from './components/ui/button'
 
 function App() {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean | null>(null)
   const [catalog, setCatalog] = useState<Catalog>()
   const [loadFailed, setLoadFailed] = useState(false)
+  const [split, setSplit] = useState(() => !usePhoneSignIn && new URLSearchParams(window.location.search).get('preview') === 'split')
+  const [staffViewport, setStaffViewport] = useState<HTMLDivElement | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
@@ -42,8 +45,10 @@ function App() {
     setAttempt(attempt + 1)
   }
 
-  return <PreviewFrame voiceUnconfigured={voiceEnabled === false}>
-    {catalog ? <Walkthrough catalog={catalog} hosted={voiceEnabled === true} /> : <main className="catalog-status">
+  return <PreviewFrame voiceUnconfigured={voiceEnabled === false} split={split}
+    onCloseSplit={() => setSplit(false)} staffViewportRef={setStaffViewport}>
+    {catalog ? <Walkthrough catalog={catalog} hosted={voiceEnabled === true} split={split} staffViewport={staffViewport}
+      onOpenSplit={() => setSplit(true)} onCloseSplit={() => setSplit(false)} /> : <main className="catalog-status">
     <h1>Chulbuly</h1>
     {loadFailed ? <div role="alert">
       <p>The menu couldn’t load.</p>

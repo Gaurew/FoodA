@@ -153,3 +153,35 @@
   cursor: pointer;
 }
 .preview-voice-notice button:first-child { background: #2e4938; color: white; }
+
+.preview-shell[data-device="split"] .preview-stage {
+  --screen-height: min(852px, calc(100dvh - 80px - 2 * var(--stage-padding)));
+  justify-content: safe center;
+  align-content: start;
+  grid-template-columns: repeat(2, minmax(310px, 405px));
+  gap: 12px 22px;
+  overflow: auto;
+}
+
+.preview-split-toolbar {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.preview-split-toolbar button {
+  padding: 8px 12px;
+  border: 1px solid #aab8a8;
+  border-radius: 8px;
+  background: #f8f8f3;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 680px) {
+  .preview-shell[data-device="split"] .preview-stage {
+    --screen-height: calc(100dvh - 120px);
+  }
+}
