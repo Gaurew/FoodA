@@ -65,6 +65,12 @@ The frontend demo allows each submitted dish review to be anonymous or attribute
 
 The demo provides diner-only transcript history in profile settings for up to 10 text entries from the current visit. Entries come from text received by the UI during craving submission, saved cart edits, and review dictation or submission. The list is held in memory and clears on reload, when staff open a fresh visit, or when the diner clears it. The demo does not collect raw audio.
 
+### Walkthrough navigation
+
+After table entry, the diner has five destinations while ordering is open. Home shows the restaurant’s starting choices. Ask opens Chulbuly. Menu is the direct-order path and retains its filters during the visit. Cart is the explicit order review. Orders shows submitted orders and table service, including staff help before the first order. Once staff send the bill, Orders and Bill remain available. After settlement, Orders and Review remain available.
+
+The service desk offers a direct return to the diner view and section links for the order queue and available table tasks. The device preview switcher remains outside the diner and staff navigation.
+
 ## Deferred
 
 Accounts and remembered taste, multi-phone carts, payment and POS integrations, and detailed preparation tracking are outside the prototype slice. See [product scope](product.md#scope-boundaries).

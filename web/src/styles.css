@@ -1,7 +1,8 @@
 :root {
-  font-family: 'DM Sans Variable', system-ui, sans-serif;
-  color: #232b22;
-  background: #f5f3eb;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: #202923;
+  --paper: #f5f6f3;
+  background: var(--paper);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }

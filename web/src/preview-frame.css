@@ -1,3 +1,5 @@
+.dining-viewport { container: dining-site / inline-size; }
+
 .preview-shell {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -20,7 +22,7 @@
 .preview-sidebar-header > span { margin-inline-start: 9px; }
 .preview-sidebar button {
   display: flex;
-  min-height: 42px;
+  min-height: 44px;
   gap: 9px;
   align-items: center;
   color: inherit;
@@ -39,8 +41,8 @@
 
 .preview-stage {
   --stage-padding: clamp(8px, 2dvh, 26px);
-  --bezel: 9px;
-  --screen-height: min(880px, calc(100dvh - 2 * var(--stage-padding) - 2 * var(--bezel)));
+  --bezel: 6px;
+  --screen-height: min(852px, calc(100dvh - 2 * var(--stage-padding) - 2 * var(--bezel)));
   display: grid;
   place-items: center;
   min-width: 0;
@@ -51,11 +53,11 @@
 
 .preview-device {
   box-sizing: border-box;
-  width: min(100%, 424px);
+  width: min(100%, calc(393px + 2 * var(--bezel)));
   height: calc(var(--screen-height) + 2 * var(--bezel));
   border: var(--bezel) solid #252d2a;
-  border-radius: 36px;
-  background: #f5f3eb;
+  border-radius: 32px;
+  background: var(--paper);
   box-shadow: 0 16px 42px #26332824, 0 0 0 1px #101916;
   overflow: hidden;
 }
@@ -65,20 +67,17 @@
   height: 100%;
   overflow: auto;
   overscroll-behavior: contain;
-  container: dining-site / inline-size;
   scrollbar-width: thin;
   scrollbar-color: #b5beb0 transparent;
 }
 
-.preview-shell:not([data-device="website"]) .fooda-demo { width: 100%; }
-
 .preview-shell[data-device="tablet"] .preview-stage { --screen-height: calc(100dvh - 2 * var(--stage-padding) - 2 * var(--bezel)); }
-.preview-shell[data-device="tablet"] .preview-device { width: min(100%, 838px); border-radius: 24px; }
+.preview-shell[data-device="tablet"] .preview-device { width: min(100%, calc(834px + 2 * var(--bezel))); border-radius: 24px; }
 .preview-shell[data-device="website"] .preview-stage { --stage-padding: 0px; --bezel: 0px; --screen-height: 100dvh; }
 .preview-shell[data-device="website"] .preview-device { width: 100%; border-radius: 0; box-shadow: none; }
 
 @media (max-width: 680px) {
-  .preview-shell { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: 44px minmax(0, 1fr); }
+  .preview-shell { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
   .preview-sidebar,
   .preview-shell[data-panel-expanded="true"] .preview-sidebar {
     position: absolute;
@@ -94,11 +93,24 @@
     padding: 2px 8px 8px;
     box-shadow: 0 8px 18px #26332820;
   }
-  .preview-sidebar button { min-height: 39px; }
   .preview-stage, .preview-shell[data-device="tablet"] .preview-stage, .preview-shell[data-device="website"] .preview-stage {
     grid-row: 2;
-    --screen-height: calc(100dvh - 44px - 2 * var(--stage-padding) - 2 * var(--bezel));
+    --screen-height: calc(100dvh - 48px - 2 * var(--stage-padding) - 2 * var(--bezel));
   }
   .preview-stage { --stage-padding: 5px; --bezel: 5px; }
   .preview-device { border-radius: 23px; }
+
+  .preview-shell[data-force-preview="false"] { display: block; }
+  .preview-shell[data-force-preview="false"] .preview-sidebar { display: none; }
+  .preview-shell[data-force-preview="false"] .preview-stage {
+    --screen-height: 100dvh;
+    --bezel: 0px;
+    display: block;
+    padding: 0;
+  }
+  .preview-shell[data-force-preview="false"] .preview-device {
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }

@@ -26,6 +26,7 @@ export function OrderStatus({
 }: OrderStatusProps) {
   return <section className="fooda-panel fooda-orders">
   <h1>Your table orders</h1>
+  {!tickets.length && <p>Orders you place at this table will appear here.</p>}
   {tickets.map(({ order, lines, reviewTargets }, index) => <article className="fooda-ticket" key={index}>
     <h2>Order {index + 1}</h2>
     <OrderTracker order={order} now={now} />
@@ -38,11 +39,11 @@ export function OrderStatus({
   </article>)}
   <div className="fooda-order-actions">{paid ? <div className="fooda-row"><strong>Bill settled · {money(bill)}</strong><button onClick={onReview}>Leave a review</button></div>
     : <div className="fooda-controls">
-      {!billSent && <button className="fooda-secondary fooda-add-order" onClick={onAddOrder}>Add another order</button>}
+      {!billSent && <button className="fooda-secondary fooda-add-order" onClick={onAddOrder}>{tickets.length ? 'Add another order' : 'Browse menu'}</button>}
       <button className="fooda-secondary" disabled={called} onClick={onCallStaff}>{called ? 'Staff requested' : staffSent ? 'Staff sent · Call again' : 'Call staff'}</button>
-      {billSent ? <button onClick={onPayment}>View bill and pay</button> : <button disabled={!canRequestBill || requestedBill} onClick={onRequestBill}>{requestedBill ? 'Bill requested · ' + money(bill) : 'Request bill'}</button>}
+      {billSent ? <button onClick={onPayment}>View bill and pay</button> : tickets.length > 0 && <button disabled={!canRequestBill || requestedBill} onClick={onRequestBill}>{requestedBill ? 'Bill requested · ' + money(bill) : 'Request bill'}</button>}
     </div>}
-    {!paid && !billSent && !canRequestBill && <p>You can request the bill once all orders are served.</p>}
+    {tickets.length > 0 && !paid && !billSent && !canRequestBill && <p>You can request the bill once all orders are served.</p>}
   </div>
 </section>
 }

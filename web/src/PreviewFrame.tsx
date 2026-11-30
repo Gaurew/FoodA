@@ -2,6 +2,8 @@ import { useRef, useState, type ReactNode } from 'react'
 import { Monitor, PanelLeftClose, PanelLeftOpen, Smartphone, Tablet } from 'lucide-react'
 import './preview-frame.css'
 
+const forcePreview = new URLSearchParams(window.location.search).get('preview') === '1'
+
 const devices = [
   { id: 'phone', label: 'Phone', Icon: Smartphone },
   { id: 'tablet', label: 'iPad', Icon: Tablet },
@@ -16,7 +18,7 @@ export function PreviewFrame({ children }: { children: ReactNode }) {
   const toggle = useRef<HTMLButtonElement>(null)
   const ToggleIcon = expanded ? PanelLeftClose : PanelLeftOpen
 
-  return <div className="preview-shell" data-device={device} data-panel-expanded={expanded}>
+  return <div className="preview-shell" data-device={device} data-force-preview={forcePreview} data-panel-expanded={expanded}>
     <aside className="preview-sidebar" aria-label="Device preview">
       <div className="preview-sidebar-header">
         {expanded && <span>Preview</span>}
@@ -41,7 +43,7 @@ export function PreviewFrame({ children }: { children: ReactNode }) {
     </aside>
     <div className="preview-stage">
       <div className="preview-device">
-        <div className="preview-viewport" role="region" aria-label="Dining site preview" tabIndex={0}>
+        <div className="preview-viewport dining-viewport" role="region" aria-label="Dining site preview" tabIndex={0}>
           {children}
         </div>
       </div>

@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { BookOpen, ShoppingBag, MessageCircle, ReceiptText, Utensils } from 'lucide-react'
+import { ArrowLeft, Utensils } from 'lucide-react'
 import { demoTables, selectedCatalog, useMockCatalog, type Catalog } from './catalog'
 import { Button } from './components/ui/button'
 import { DishCard } from './dining/DishCard'
 import { featuredDrinks, featuredFood, type Dish } from './dining/menuPresentation'
 import { DiningEntry, DiningHome } from './dining/DiningEntry'
-import { DiningMenu } from './dining/DiningMenu'
+import { DiningMenu, emptyMenuFilters } from './dining/DiningMenu'
 import { dietaryConcern } from './dining/craving'
 import { StaffDesk } from './dining/staff/StaffDesk'
 import { OrderStatus } from './dining/OrderStatus'
@@ -19,10 +19,10 @@ import { PaymentPanel } from './dining/PaymentPanel'
 import { DishReview } from './dining/DishReview'
 import { PhoneSignIn, requestDinerAuth, usePhoneSignIn } from './dining/PhoneSignIn'
 import { TranscriptHistory } from './dining/TranscriptHistory'
+import { VisitNavigation } from './dining/VisitNavigation'
+import type { Screen } from './dining/navigation'
 import './walkthrough.css'
 import './dining-experience.css'
-
-type Screen = 'welcome' | 'craving' | 'menu' | 'cart' | 'order' | 'payment' | 'review' | 'done'
 
 export function Walkthrough({ catalog }: { catalog: Catalog }) {
   const [screen, setScreen] = useState<Screen>('welcome')
@@ -31,6 +31,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
   const [cravingDraft, setCravingDraft] = useState<DraftLine[]>([])
   const audioContext = useRef<AudioContext | null>(null)
   const root = useRef<HTMLElement>(null)
+  const guestScreen = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (useMockCatalog) return
@@ -42,25 +43,32 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     return () => controller.abort()
   }, [])
 
+  function scrollToTop() {
+    const preview = root.current?.closest('.preview-viewport')
+    if (preview) preview.scrollTo(0, 0)
+    else window.scrollTo(0, 0)
+  }
+
   function go(next: Screen) {
     setScreen(next)
-    root.current?.closest('.preview-viewport')?.scrollTo(0, 0)
+    scrollToTop()
   }
   const [staff, setStaff] = useState(() => !usePhoneSignIn && window.location.pathname === '/staff')
   const [signedIn, signIn] = useState(false)
   const [dinerSignedIn, setDinerSignedIn] = useState(false)
+  useEffect(() => {
+    if (!staff && dinerSignedIn) guestScreen.current?.focus({ preventScroll: true })
+  }, [screen, staff, dinerSignedIn])
   const dining = useMemo(() => diningVisit(catalog.items), [catalog.items])
   const [visit, dispatch] = useReducer(dining.reduce, '', newVisit)
-  const { table, cart, orders, payment, notice, reviews: visitReviews } = visit
+  const { table, cart, payment, notice, reviews: visitReviews } = visit
   const { cartLines, tickets, billLines, reviewTargets, cartCount, billTotal, needsStaff,
     orderingBlocked, canRequestBill, requestedBill, billSent, paid } = useMemo(() => dining.view(visit), [dining, visit])
   const [turns, setTurns] = useState<CravingTurn[]>([])
-  const [menuQuery, setMenuQuery] = useState('')
-  const [menuVersion, setMenuVersion] = useState(0)
+  const [menuFilters, setMenuFilters] = useState(emptyMenuFilters)
 
-  function openMenu(query = '') {
-    setMenuQuery(query)
-    setMenuVersion(previous => previous + 1)
+  function openMenu(query?: string) {
+    if (query !== undefined) setMenuFilters({ ...emptyMenuFilters, query })
     go('menu')
   }
 
@@ -103,7 +111,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
   function showStaff(next: boolean) {
     window.history.pushState(null, '', (next ? '/staff' : '/') + window.location.search)
     setStaff(next)
-    root.current?.closest('.preview-viewport')?.scrollTo(0, 0)
+    scrollToTop()
   }
 
   const izipizi = selectedCatalog === 'izipizi'
@@ -116,7 +124,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     setTurns([])
     setWelcomePlayed(false)
     setCravingDraft([])
-    setMenuQuery('')
+    setMenuFilters(emptyMenuFilters)
     setTranscripts([])
     go('welcome')
   }
@@ -186,11 +194,11 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
       onQuantity={delta => changeQuantity(dish.id, delta)} />
   }
 
-  return <main ref={root} className="fooda-demo" data-landing={!dinerSignedIn && !staff && !usePhoneSignIn}>
+  return <main ref={root} className="fooda-demo">
     <header className="fooda-header">
       <div className="dining-brand"><span aria-hidden="true"><Utensils size={18} /></span><strong>Chulbuly</strong></div>
       {(staff || dinerSignedIn) && <>
-        <p className="fooda-context">{catalog.restaurant.name}{table && ' · ' + table}</p>
+        <p className="fooda-context"><strong>{catalog.restaurant.name}</strong>{table && <span>{table}</span>}</p>
         <ProfileSettings staff={staff} signedIn={dinerSignedIn} onSignOut={signOutDiner}
           demo={!usePhoneSignIn} onSwitchView={() => showStaff(!staff)} onOpenHistory={() => setHistoryOpen(true)} />
       </>}
@@ -200,6 +208,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
     {staff ? <StaffDesk signedIn={signedIn} table={table} firstTable={tables[0].label}
       tickets={tickets} now={now} reviews={visitReviews} called={visit.staff === 'requested'} requestedBill={requestedBill} paid={paid} bill={billTotal}
       onSignIn={() => signIn(true)} onOpenVisit={() => startVisit(tables[0].label)}
+      onDinerView={() => showStaff(false)}
       onPreviewGuest={() => { setDinerSignedIn(false); showStaff(false) }} onUpdateOrder={updateOrder}
       billSent={billSent} payment={payment} onSendPaymentStaff={() => dispatch({ type: 'payment', payment: 'staff-sent' })}
       onHandleStaffCall={() => dispatch({ type: 'send-staff' })}
@@ -216,15 +225,9 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
       </section> : <DiningEntry restaurant={catalog.restaurant.name} location={catalog.restaurant.location}
         table={entryTable?.label} hero={heroDish} izipizi={izipizi} onStart={signInDiner} onStaff={() => showStaff(true)} />
         : <div className="fooda-guest-shell">
-        {(!paid && !billSent || orders.length > 0) && <nav className="fooda-tabs" aria-label="Visit navigation">
-          {!paid && !billSent && <>
-            <Button variant="ghost" aria-current={screen === 'craving' ? 'page' : undefined} onClick={openConversation}><MessageCircle size={19} aria-hidden="true" /> Ask</Button>
-            <Button variant="ghost" aria-current={screen === 'menu' ? 'page' : undefined} onClick={() => openMenu()}><BookOpen size={19} aria-hidden="true" /> Menu</Button>
-            <Button variant="ghost" aria-current={screen === 'cart' ? 'page' : undefined} onClick={() => go('cart')}><ShoppingBag size={19} aria-hidden="true" /> Cart {cartCount > 0 && <span className="tab-count">{cartCount}</span>}</Button>
-          </>}
-          {orders.length > 0 && <Button variant="ghost" aria-current={screen === 'order' ? 'page' : undefined} onClick={() => go('order')}><ReceiptText size={19} aria-hidden="true" /> Orders</Button>}
-        </nav>}
-        <div className="fooda-screen" data-screen={screen}>
+        <VisitNavigation screen={screen} billSent={billSent} paid={paid} cartCount={cartCount}
+          onNavigate={next => next === 'craving' ? openConversation() : go(next)} />
+        <div ref={guestScreen} tabIndex={-1} className="fooda-screen" data-screen={screen}>
         {screen === 'welcome' && <DiningHome onCraving={openConversation} onMenu={() => openMenu()} features={features} onFeature={dish => openMenu(dish.name)} />}
         {screen === 'craving' && <CravingPanel menu={catalog.items} restaurant={catalog.restaurant.name} turns={turns} renderDish={dishCard}
           hosted={hosted} audioContext={audioContext.current} welcomePlayed={welcomePlayed} onWelcomePlayed={() => setWelcomePlayed(true)}
@@ -244,16 +247,19 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
             recordTranscript('Craving', turn.prompt)
             setTurns(previous => [...previous, turn])
           }} />}
-        {screen === 'menu' && <DiningMenu key={menuVersion} items={catalog.items} initialQuery={menuQuery} renderDish={dishCard} snapshot={izipizi} />}
+        {screen === 'menu' && <DiningMenu items={catalog.items} filters={menuFilters} onFilters={setMenuFilters} renderDish={dishCard} snapshot={izipizi} />}
         {screen === 'cart' && <CartReview lines={cartLines} hosted={hosted} request={visit.orderRequest}
           onRequest={text => dispatch({ type: 'order-request', text })}
-          blocked={needsStaff} onQuantity={changeQuantity} onEdit={editLine}
-          onRefine={openConversation} onPlace={placeOrder} />}
+          blocked={needsStaff} onStaffHelp={() => go('order')} onQuantity={changeQuantity} onEdit={editLine}
+          onRefine={openConversation} onBrowse={() => openMenu()} onPlace={placeOrder} />}
         {screen === 'order' && <OrderStatus tickets={tickets} now={now} reviews={visitReviews}
           paid={paid} called={visit.staff === 'requested'} canRequestBill={canRequestBill} requestedBill={requestedBill} bill={billTotal}
           onReview={() => go('review')} onAddOrder={() => openMenu()}
           staffSent={visit.staff === 'sent'} billSent={billSent} onPayment={() => go('payment')}
           onCallStaff={() => dispatch({ type: 'request-staff' })} onRequestBill={() => dispatch({ type: 'request-bill' })} />}
+        {(screen === 'payment' || screen === 'review') && <div className="visit-back">
+          <Button variant="ghost" onClick={() => go('order')}><ArrowLeft size={16} aria-hidden="true" /> Back to orders</Button>
+        </div>}
         {screen === 'payment' && billSent && !paid && <PaymentPanel
           lines={billLines} total={billTotal}
           payment={payment} onCash={() => dispatch({ type: 'payment', payment: 'staff-requested' })}
@@ -266,7 +272,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
             setReviews(previous => ({ ...previous, [target.dish.id]: review }))
             dispatch({ type: 'review', key, review })
           }} onDone={() => go('done')} />}
-        {screen === 'done' && <section className="fooda-panel"><h1>Thanks for dining with us.</h1></section>}
+        {screen === 'done' && <section className="fooda-panel"><h1>Thanks for dining with us.</h1><Button variant="outline" onClick={() => go('order')}>View table orders</Button></section>}
         </div>
 
       </div>}

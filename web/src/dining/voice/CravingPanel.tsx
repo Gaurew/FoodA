@@ -335,12 +335,12 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
           if (voiceActive) stopConversation()
           setTyping(true)
         }}>Type instead</Button>}
-        {!latest && <div className="craving-suggestions" role="group" aria-label="Suggested questions">
-          {['Something crispy and vegetarian', 'What’s in the chicken ramen?'].map(suggestion =>
-            <Button variant="outline" key={suggestion} disabled={busy || demoActive} onClick={() => void send(suggestion)}>{suggestion}</Button>)}
-        </div>}
       </div>
     </div>
+    {!latest && <div className="craving-suggestions" role="group" aria-label="Suggested questions">
+      {['Something crispy and vegetarian', 'What’s in the chicken ramen?'].map(suggestion =>
+        <Button variant="outline" key={suggestion} disabled={busy || demoActive} onClick={() => void send(suggestion)}>{suggestion}</Button>)}
+    </div>}
     {notice && <p role="status">{notice}</p>}
     {(caption || heard) && <p className="craving-transcript" aria-live={caption ? 'off' : 'polite'}>
       <strong>{caption ? 'Live transcript' : 'You said'}</strong> {caption || heard}
