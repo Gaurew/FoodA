@@ -14,13 +14,13 @@ The web app calls the API. API routes and conversation adapters depend on domain
 
 Host both browser views behind one origin. Docker Compose serves the app and API locally with a named database volume. The no-key mode starts by default and accesses no model endpoints. The recorded voice flow needs a phone-accessible HTTPS origin and server-side environment configuration. If an integrated provider needs browser media transport, issue only short-lived scoped provider credentials. The optional live deployment uses the same single-instance design, an explicit staff secret, and persistent storage.
 
-The current walkthrough keeps one [in-memory table visit](../web/src/dining/visit.ts) for diner and staff views. Its reducer handles cart changes, the explicit order confirmation, staff status updates, service requests, billing, and visit feedback. Both views receive the same order tickets and totals. The FastAPI entry point composes the [demo routes](../api/fooda/demo_routes.py). The hosted conversation uses [deterministic draft rules](../api/fooda/dining_draft.py) to resolve and validate choices before the walkthrough can add them to the cart. Staff authentication and persisted visits, carts, and orders remain B1 work.
+The current walkthrough keeps one [in-memory table visit](../web/src/dining/visit.ts) for diner and staff views. Its reducer handles cart changes, the explicit order confirmation, staff status updates, service requests, billing, and visit feedback. Both views receive the same order tickets and totals. The FastAPI entry point composes the [demo routes](../api/fooda/demo_routes.py). The hosted conversation uses [deterministic cart rules](../api/fooda/dining_draft.py) to resolve and validate choices before the walkthrough can add them to the cart. Staff authentication and persisted visits, carts, and orders remain B1 work.
 
 ## Records and lifecycles
 
 | Record | Minimum shape and rules |
 | --- | --- |
-| Restaurant and table | Stable identifiers and display names. One fictional restaurant and a few tables are enough. |
+| Restaurant and table | Stable identifiers and display names. The preview uses one restaurant and two simulated tables. |
 | Table visit | Table ID, open or closed state, and timestamps. At most one open visit per table. Starting a visit issues a short-lived, unguessable claim token. Claim consumes it atomically and establishes guest access on that browser. |
 | Menu item | Stable ID, name and aliases, description, price in rupees, availability, portion, structured taste and texture attributes, chef-approved specialty, ingredient and preparation evidence with explicit unknowns, supported priced or free modifiers, and optional synthetic photo. |
 | Cart | Stable cart ID, visit ID, revision, line IDs, item IDs, quantities, selected modifications, and applicable dietary constraints. Address lines by ID so two variants of a dish stay distinct. Open a fresh cart with a new ID after ordering. |
@@ -59,13 +59,13 @@ The names and payloads below are the contract baseline for the first integration
 
 ### Example payloads
 
-Cart edit request and later confirmation request for one synthetic fixture:
+Cart edit request and later confirmation request for a simulated Izipizi visit:
 
 ```json
 {
   "expected_cart_revision": 3,
   "edits": [
-    {"op": "set_quantity", "line_id": "line_1", "quantity": 2}
+    {"op": "set_quantity", "line_id": "line_1", "quantity": 1}
   ]
 }
 ```
@@ -85,7 +85,7 @@ Success and a recoverable conflict:
   "order_id": "order_101",
   "status": "submitted",
   "currency": "INR",
-  "total_rupees": "598.00"
+  "total_rupees": "1390.00"
 }
 ```
 
@@ -107,7 +107,7 @@ Additional example messages for the integration fixtures:
 | Guest claims a visit | Request `{"token":"demo-claim-a"}`. The response establishes the guest session and returns the visit ID and table label. |
 | Staff acknowledges an order | Request `{"status":"acknowledged"}`. The response includes the order ID and the committed acknowledgment timestamp. |
 | Guest submits feedback | Request `{"order_line_id":"ol_101","approved_text":"Tender chicken, less spicy than expected.","consent":true,"idempotency_key":"feedback-a-1"}`. |
-| Recommendation uses feedback | Evidence object `{"item_id":"ramen_chicken","kind":"collected_feedback","label":"One diner’s experience","evidence_id":"feedback_1","text":"Tender chicken, less spicy than expected."}`. |
+| Recommendation uses feedback | Evidence object `{"item_id":"soup_noodles_tori_paitan_ramen","kind":"collected_feedback","label":"One diner’s experience","evidence_id":"feedback_1","text":"Tender chicken, less spicy than expected."}`. |
 
 The feedback operation derives the item and source type from stored state. Staff queue rows include visit and table, line variants, state, and timestamps. Poll while the relevant screen is visible and retain a manual refresh path. During failed refresh, retain the last known state and mark it stale.
 
@@ -120,9 +120,13 @@ The feedback operation derives the item and source type from stored state. Staff
 
 Use structured menu matching first. Filter by hard constraints and availability, then rank by current stated preference and relevant attributes. Use consented feedback as qualitative support. Offers to call staff are always available when the facts are incomplete. Use the [voice evaluation](evaluation.md#ai-and-voice-quality) to select the hosted provider. Record the exact framework, model identifiers, and configuration after comparison.
 
-The hosted rehearsal prepares the microphone alongside the greeting, subject to browser permission. During audio playback, the browser requests echo cancellation and the worklet requires a stronger, sustained input before it signals an interruption. That signal stops playback and keeps the captured speech as the start of the next turn. The browser buffers short utterances, detects pauses locally, and sends each completed utterance to the existing transcription and turn endpoints. The [caption relay](../api/fooda/voice_captions.py) forwards bounded speech frames to [Saaras Realtime](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/realtime-streaming) for provisional text. The completed transcription remains the input to the conversation turn. Cart dictation and the follow-up request use transcription alone. The worklet returns to its normal speech threshold when playback ends. Recent dialogue helps follow the diner’s language, and diners can correct what was heard in a later turn. The turn endpoint handles captured speech directly using the same menu lookup and speech profiles as the console. The API validates catalog-scoped selections into a conversation draft. The browser keeps it in memory for the table visit. An explicit final request revalidates the draft and returns edits for cart review. The console selects a language and speaker from the [voice catalog](../api/fooda/voice_languages.py) after the first meaningful turn. It uses a brief spoken readback, allows corrections to interrupt speech, and keeps its language across short follow-up turns. The console uses silence detection. The phone experience uses the craving panel entry as the explicit conversation start.
+The hosted rehearsal arms the microphone before playing the greeting, subject to browser permission. The browser requests echo cancellation. The worklet requires stronger, sustained input while a welcome or reply is actually playing and discards unconfirmed playback audio when it ends. That signal stops playback and keeps the captured speech as the start of the next turn. The browser buffers short utterances, detects pauses locally, and sends each completed utterance to the existing transcription and turn endpoints. The Ask screen shows listening status while recognition is pending and displays completed question and reply pairs in a collapsed disclosure. The completed transcription is the input to the conversation turn. Cart dictation and the follow-up request use transcription alone. After uninterrupted playback, the worklet briefly keeps the higher threshold to reject residual speaker pickup before returning to its normal threshold. Recent dialogue helps follow the diner’s language, and diners can correct what was heard in a later turn. The turn endpoint handles captured speech directly using the same menu lookup and speech profiles as the console. The existing `draft` request field carries the current review cart snapshot. The API validates explicit catalog-scoped selections and returns typed additions or replacements. A replacement with zero quantity removes the line. The visit reducer validates and applies the batch atomically. An empty reply snapshot signals explicit review navigation. The browser opens the cart after applying any edits successfully. The review screen owns optional staff requests. The console selects a language and speaker from the [voice catalog](../api/fooda/voice_languages.py) after the first meaningful turn. It uses a brief spoken readback, allows corrections to interrupt speech, and keeps its language across short follow-up turns. The console uses silence detection. The phone experience uses the craving panel entry as the explicit conversation start.
 
-The conversation draft module decides how choices, corrections, removals, and confirmation affect the draft. The diner voice module turns those decisions into spoken replies and handles menu questions. The Sarvam adapter owns provider protocols for recognition, completions, and synthesis. The caption relay owns browser origin checks, audio limits, and connection lifetime. [Conversation draft](../api/fooda/dining_draft.py) · [Diner voice](../api/fooda/diner_voice.py) · [Sarvam adapter](../api/fooda/sarvam_voice.py)
+The conversation cart module decides how choices, corrections, removals, and checkout readiness affect the review cart. The diner voice module turns those decisions into spoken replies and handles menu questions. The Sarvam adapter owns provider protocols for recognition, completions, and synthesis. The caption relay owns browser origin checks, audio limits, and connection lifetime. [Conversation cart rules](../api/fooda/dining_draft.py) · [Diner voice](../api/fooda/diner_voice.py) · [Sarvam adapter](../api/fooda/sarvam_voice.py)
+
+The browser stores question and reply pairs for the active table visit and sends the last 80 exchanges to the hosted turn route. The preview request accepts `history: [{"prompt":"Something comforting","text":"Tori Paitan Ramen has a rich broth.","dish_ids":["soup_noodles_tori_paitan_ramen"]}]`. For recap, `draft` supplies the review cart and `submitted_dish_ids` lists dish IDs from submitted tickets. Both are scoped to the browser visit. The same request can supply `shared_reviews: [{"item_id":"soup_noodles_tori_paitan_ramen","text":"The broth was rich."}]` from the preview’s explicit Share review action. These comments remain in the current browser app while it is open and are quoted individually. The server does not persist the preview conversation or use these client-supplied comments as verified restaurant-wide data. Durable feedback remains tied to authenticated order lines in the D2 contract.
+
+The browser voice agent can call `edit_review_cart` to identify an existing cart item for a supported explicit quantity change. The backend validates the target against the current cart and diner wording, computes the quantity, and preserves the requested variant count. Unlisted mildness for Tori Paitan Ramen becomes a pending staff request on the mild cart line. The visit reducer validates the whole edit before it changes the review cart.
 
 ## Observability and operations
 

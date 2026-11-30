@@ -26,9 +26,9 @@ FoodA looks up at most six matching menu entries in Python before asking the cha
 | Setting | FoodA default | What you control |
 | --- | --- | --- |
 | `SARVAM_API_KEY` | Set locally | One credential for Saaras, the Sarvam chat model, and Bulbul. |
-| `FOODA_CATALOG` | `demo` | Which menu the console reads. Use `izipizi` for the Pune menu snapshot. The catalog supplies names, aliases, prices, ingredients, and available modifier data for the reply. |
 | `FOODA_SARVAM_STT_MODEL` | `saaras:v4` | Which recognizer converts your voice to text. It affects what words and dish names FoodA hears. |
-| `FOODA_SARVAM_LLM_MODEL` | `sarvam-105b` | Which model interprets the transcript and writes a reply. Compare models on the same typed turns for things like corrections, ambiguity, and menu accuracy. |
+| `FOODA_BROWSER_LLM_MODEL` | `deepseekv4.1-flash-1017` in Compose | Browser reply model. The default reasoning effort is high. |
+| `FOODA_SARVAM_LLM_MODEL` | `sarvam-105b` for the console | Which model interprets the transcript and writes a reply. Compare models on the same typed turns for things like corrections, ambiguity, and menu accuracy. |
 | `FOODA_SARVAM_TTS_MODEL` | `bulbul:v4-flash` | Which engine turns the written reply into audio. Check compatible speakers when changing models. |
 | `FOODA_VOICE_LANGUAGE` | `auto` | `auto` picks the reply language and voice from the first meaningful turn and keeps them for that session. A “hi” leaves the choice open. A profile code pins the reply language and speaker from startup. |
 | `FOODA_SARVAM_TTS_SPEAKER` | Blank | Blank uses the profile voice with Bulbul v4 Flash. For Bulbul v3, FoodA uses `simran` when this is blank. An explicit speaker ID overrides the voice for the session. |
@@ -87,4 +87,4 @@ Bulbul also has Python arguments for pitch, loudness, audio sample rate, codec, 
 - **Greeting and voice.** Edit `GREETINGS` in [`voice_smoke.py`](../api/fooda/voice_smoke.py) and the selected profile’s speaker, script, or language codes in [`voice_languages.py`](../api/fooda/voice_languages.py). The profile’s `cities` field is descriptive.
 - **Style and decisions.** Edit `VOICE_PROMPT` and `VOICE_EXAMPLES` in [`voice_prompt.py`](../api/fooda/voice_prompt.py). Use this for shorter replies, how many recommendations to offer, or how to read a correction back.
 - **Wait, clarify, and stop guessing.** [`voice_turns.py`](../api/fooda/voice_turns.py) has the recognized wait phrases, quantity-only patterns, and several localized replies. [`llm_node()`](../api/fooda/voice_smoke.py) decides when those rules answer directly. For instance, “one minute, I’m still thinking” stays quiet, and “two bowls” with no previous dish asks which dish.
-- **Menu facts.** Edit [the demo catalog](../contracts/demo-catalog.json) or [Izipizi catalog](../contracts/izipizi-catalog.json). Use `aliases` for alternative names a diner might say and `modifiers` for supported choices. Ingredient highlights from the published menu are partial.
+- **Menu facts.** Edit the [Izipizi catalog](../contracts/izipizi-catalog.json). Use `aliases` for alternative names a diner might say and `modifiers` for supported choices. Ingredient highlights from the published menu are partial.

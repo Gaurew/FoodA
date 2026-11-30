@@ -12,13 +12,13 @@ With Docker and Docker Compose running, use the repository root:
 docker compose up --build
 ```
 
-Open [the Table 1 demo link](http://localhost:5173/?table=table_1) and tap **Start dining** to enter as a guest. The menu comes from the API. The visit, orders, staff actions, and reviews are simulated in browser memory and reset on reload. The same origin serves [API docs](http://localhost:5173/api/docs) and [health](http://localhost:5173/api/health). No API credentials are required. SQLite uses the Compose volume `fooda-data`. The first boot populates the [synthetic catalog](contracts/demo-catalog.json).
+Open [the Table 1 demo link](http://localhost:5173/?table=table_1) and tap **Start dining** to enter as a guest. The menu comes from the API. The visit, orders, staff actions, and reviews are simulated in browser memory and reset on reload. The same origin serves [API docs](http://localhost:5173/api/docs) and [health](http://localhost:5173/api/health). No API credentials are required. SQLite uses the Compose volume `fooda-data`. The first boot seeds the [Izipizi Street catalog](contracts/izipizi-catalog.json). Upgrading an older volume replaces its previous demo catalog automatically.
 
 ### Izipizi Street menu
 
-The default guest preview uses the [Izipizi Street menu](http://localhost:5173/?catalog=izipizi) for Kalyani Nagar, Pune. Open the [Juniper Café demo](http://localhost:5173/?catalog=demo&table=table_1) for the original synthetic scenarios. Both catalog selections work in standalone mock mode. Edit the [catalog file](contracts/izipizi-catalog.json) to change menu entries. The [source notes](docs/izipizi-menu-sources.md) link to the published pages and record the import date. Availability is unknown, and entries without a listed price show “Ask staff.”
+The guest preview and standalone mock use the Izipizi Street menu for Kalyani Nagar, Pune. The [catalog file](contracts/izipizi-catalog.json) supplies the mock menu, the voice console menu, and the seed for new databases. The [source notes](docs/izipizi-menu-sources.md) link to the published pages and record the import date. Availability is unknown, and entries without a listed price show “Ask staff.”
 
-For the voice console, edit the existing catalog line in `.env` to `FOODA_CATALOG=izipizi` and restart it. The startup output should say `FoodA menu: Izipizi Street`. Try asking “How much is the Tori Paitan Ramen?” or “Tom Yum Soup mein prawns add karne ka kitna hai?”
+The voice console startup output should say `FoodA menu: Izipizi Street`. Try asking “How much is the Tori Paitan Ramen?” or “Tom Yum Soup mein prawns add karne ka kitna hai?”
 
 ## Frontend development
 
@@ -30,7 +30,7 @@ npm ci
 npm run dev:mock -- --port 5174
 ```
 
-Open [the Table 1 mock preview](http://localhost:5174/?table=table_1) and tap **Start dining**. Try the guided conversation or search the food and drinks menu. To rehearse the mild-ramen split, open the [Juniper Café mock](http://localhost:5174/?catalog=demo&table=table_1), add Smoky Chicken Ramen, choose **Edit request**, and enter “Make that two, one mild.” Use **Profile → Switch to staff preview** in the same tab to update the order, handle table tasks, and send the bill. **Pay with staff** requests a server and lets the diner confirm after dispatch. **Simulate payment** waits for admin confirmation. Both paths open dish reviews.
+Open [the Table 1 mock preview](http://localhost:5174/?table=table_1) and tap **Start dining**. Try the guided conversation or search the food and drinks menu. To rehearse a special request, add Tori Paitan Ramen, choose **Edit request**, and enter “Can you make it mild?” to send a note for staff review. Use **Profile → Switch to staff preview** in the same tab to update the order, handle table tasks, and send the bill. **Pay with staff** requests a server and lets the diner confirm after dispatch. **Simulate payment** waits for admin confirmation. After staff mark every order served, **Get the bill** opens Chulbuly’s optional dish review. Guests can share feedback before or after simulated payment. The bill total appears on the separate **Bill** screen once staff send it.
 
 To open the mock on a phone, connect both devices to the same trusted Wi-Fi network. Run `npm run dev:mock -- --host 0.0.0.0 --port 5174` in `web/` and open the Vite Network URL on the phone with `?table=table_1` appended.
 
@@ -42,7 +42,7 @@ To run both services directly, use Python 3.12 and uv in one terminal (`cd api`,
 
 Set `SARVAM_API_KEY` in the root `.env` and run `docker compose up --build` from the repository root. If running the API directly from `api/`, start it with `uv run --locked --env-file ../.env uvicorn fooda.main:app --reload`. The web app uses the same-origin API and the server holds the key. Leave `FOODA_SARVAM_TTS_SPEAKER` blank for Simran in English, Hindi, and Hinglish.
 
-Open [Table 1](http://localhost:5173/?table=table_1), choose **Start dining**, then tap **Tell us what you are craving**. Chulbuly opens in Hinglish, names the restaurant, and follows the diner’s language on later turns. Opening the craving panel starts the voice conversation. Allow microphone access when the browser asks. Speak when you’re ready, including during the greeting. Provisional captions appear while you speak. After a pause, Chulbuly shows the completed transcript and prepares its reply. Speak during a reply to stop playback and ask a follow-up. Tap the microphone again to stop, or use **Type instead** to switch to typing. Correct a transcript by saying or typing a follow-up. Try “Sukuna ki price kitni hai?”, “Two Sukuna”, then “Actually, make that three.” The choices stay in the conversation until you say or type “Add these to my cart.” Chulbuly asks for any additional requests. Say “no, thanks” to skip or dictate a note for staff. In **Review cart**, you can edit or dictate a request before tapping **Place order**. The aggregate appears in the bill flow.
+Open [Table 1](http://localhost:5173/?table=table_1), choose **Start dining**, then tap **Ask Chulbuly**. Chulbuly opens in Hinglish, names the restaurant, and follows the diner’s language on later turns. Opening the craving panel starts the voice conversation. Allow microphone access when the browser asks. Speak when you’re ready, including during the greeting. The panel shows listening status while you speak. Open **Conversation history** below the reply to read both sides of the current visit. Ask “What were we thinking of ordering?” for a recap of the discussion, cart, and submitted orders. Speak during a reply to stop playback and ask a follow-up. Tap the microphone again to stop, or use **Type instead** to switch to typing. Correct a transcript by saying or typing a follow-up. Try “Sukuna ki price kitni hai?”, “Two Sukuna”, then “Actually, make that three.” Clear choices and corrections update **Review cart** as you speak. Say “Add these” to put the previously offered dishes in your cart and review them, or “I’m ready to order” to review your existing cart. In **Review cart**, you can edit or dictate a request before tapping **Place order**. The aggregate appears in the bill flow.
 
 On wider screens, use the left panel to switch between Phone, iPad, and Website previews within the same table visit. Narrow screens show the walkthrough full-width. Add `preview=1` to show the switcher there as well.
 
@@ -80,18 +80,11 @@ The console starts with the microphone off. Press **Ctrl+T** to switch to audio 
 For an Izipizi test, choose one language for the session:
 
 ```sh
-FOODA_CATALOG=izipizi FOODA_VOICE_LANGUAGE=en-IN uv run --locked --extra voice --env-file ../.env python -m fooda.voice_smoke console --text
-FOODA_CATALOG=izipizi FOODA_VOICE_LANGUAGE=hinglish uv run --locked --extra voice --env-file ../.env python -m fooda.voice_smoke console --text
+FOODA_VOICE_LANGUAGE=en-IN uv run --locked --extra voice --env-file ../.env python -m fooda.voice_smoke console --text
+FOODA_VOICE_LANGUAGE=hinglish uv run --locked --extra voice --env-file ../.env python -m fooda.voice_smoke console --text
 ```
 
 Run one command at a time. In English, ask “Can you tell me the price of the chicken ramen on the menu, please?” and check for ₹645. In Hinglish, ask “Tom Yum Soup mein prawns add karne ka kitna hai?” and check for an extra ₹50.
-
-For the fictional demo catalog, set `FOODA_CATALOG=demo` and use these turns:
-
-- **English:** “I'd like two chicken ramen. Make one of the two bowls mild.” Then “Actually, make that three.”
-- **Hinglish:** “Do chicken ramen chahiye. Dono mein se ek bowl mild rakhna.” Then “Actually, teen kar do.”
-
-Start a fresh console for each language. Check the displayed transcript and listen for three bowls total, two regular and one mild.
 
 One `SARVAM_API_KEY` covers transcription, chat, and speech. With `FOODA_VOICE_LANGUAGE=auto`, the console speaks a Hinglish welcome naming the restaurant, then chooses a reply profile from the first meaningful turn. Start with an order or a menu question. A greeting like “hi” leaves the choice open. The console then keeps that language and speaker for the session. Pin `en-IN`, `hi-IN`, `hinglish`, or `rajasthani` to hear a spoken welcome in the same voice as the replies. A blank `FOODA_SARVAM_TTS_SPEAKER` uses the [voice catalog](api/fooda/voice_languages.py), and an explicit speaker overrides it. [Sarvam voice catalog](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/voices)
 

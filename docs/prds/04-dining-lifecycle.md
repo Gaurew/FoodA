@@ -19,6 +19,8 @@ Complete the restaurant visit with actual service and billing actions. Capture o
 
 When one comment mentions several dishes, confirm the mapping before storing any dish-specific feedback. The thin slice can ask for one dish at a time. The original approved text remains available to ground derived descriptions and selection. Skip personal identity. If a diner declines consent, continue the closing experience without saving a feedback record.
 
+In the browser preview, **Get the bill** becomes available after every submitted order is served. It sends the bill request to staff and opens Chulbuly’s optional review invitation without showing the total. Guests select a dish from a served order and explicitly share their review or skip to the goodbye. Once staff send the bill, payment remains reachable during or after review. Guests may also leave feedback after settlement.
+
 When recommending a dish, first match the diner's current preferences and constraints against the menu. If relevant consented feedback exists for that dish, add one concise piece of evidence. An individual comment stays individually attributed. For aggregates, compute distinct approved review counts from stored records after deduplicating retries. A positive count requires explicit positive feedback and should be given with the number of responses it came from, such as “20 में से 18 लोगों ने इसे पसंद किया.” An order count comes from confirmed order records and can be described as orders or ordering visits, according to what was counted. Report how many people ate a dish only if that was actually recorded. Keep sample data out of real aggregates and omit popularity language when evidence is missing.
 
 ## Edge cases

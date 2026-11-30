@@ -11,8 +11,14 @@ The source groups below follow the listing order on retrieval. The images supply
 - Bar — [Cocktails and beer](https://b.zmtcdn.com/data/dining_catalog/991/09ff0f7b10c631b5fcd2059121204991.jpeg), [Spirits, highballs, sake and soft beverages](https://b.zmtcdn.com/data/dining_catalog/9d9/ebb1c803dbcf600ae9865cde747139d9.jpeg)
 - Specials — [Izi Deals](https://b.zmtcdn.com/data/dining_catalog/5a1/49d1f342430f39772d6f224b486dc5a1.jpeg), [Izi Bia Ho’i](https://b.zmtcdn.com/data/dining_catalog/262/1f4b4d21897902145e72fbd16293b262.jpeg)
 
+## Illustrative dish photos
+
+The app menu also uses openly licensed photos of similar dishes and drinks sourced by dish name or preparation. Each additional thumbnail links to its [source and license](../web/public/dishes/izipizi/credits.html).
+
 ## Source limits
 
+- Dish descriptions in the rehearsal paraphrase the published ingredient highlights and preparation notes. The Live Hawker page lists Tori Paitan Ramen and Lo Mein Noodles. The bar page lists Choya Fizz in Asian Highballs without a recipe. [Live Hawker noodles](https://b.zmtcdn.com/data/dining_catalog/a7c/ea995695edbb458210ec17f5ba7e7a7c.jpeg) · [Asian Highballs](https://b.zmtcdn.com/data/dining_catalog/9d9/ebb1c803dbcf600ae9865cde747139d9.jpeg)
+- The [sample feedback fixture](../contracts/izipizi-feedback.json) is simulated. Its totals count example recommendation responses, and its comments illustrate how diners might describe a dish. Customer reviews from the published listing are outside this fixture.
 - The catalog includes ingredient highlights for food and the signature cocktails. The public menu gives partial ingredient information. Confirm strict dietary and allergy requirements with restaurant staff.
 - The Food pages state that the printed prices exclude 5% GST and that the service charge is optional. The catalog stores the printed prices in rupees. The code C13 appears on both Thai Prawn Crackers and Prawns Har Gao. Each dish has its own catalog ID. [Bar nibbles](https://b.zmtcdn.com/data/dining_catalog/5a4/0941e14cb9fb12b08328f5b7dd8545a4.jpeg) · [Dim sum](https://b.zmtcdn.com/data/dining_catalog/fae/5681106a7cd6301a6a6ea0cfa45f7fae.jpeg)
 - The café prints Seasonal Softy with a server referral. The draft beers Great State Ale and Heart of Darkness are listed subject to availability, with glass and tower sizes and no printed prices. [Tama Goro Café](https://b.zmtcdn.com/data/dining_catalog/1ce/7dcc41e0a3bf9e2b10b6c7fafcda41ce.png) · [Cocktails and beer](https://b.zmtcdn.com/data/dining_catalog/991/09ff0f7b10c631b5fcd2059121204991.jpeg)
