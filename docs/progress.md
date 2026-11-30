@@ -180,6 +180,8 @@
 
 - Added a C1 startup notice when the voice status endpoint reports no configured key. Chromium at 393 CSS px verified missing, configured, and unavailable status responses, focus on the key field from the notice, and dismissal with dining still available. The production build and 11 frontend tests passed. Next, run the HTTPS evaluator rehearsal with a valid Sarvam key.
 
+- Widened the expanded preview sidebar to 208 CSS px on desktop and 192 CSS px on narrow screens. Chromium verified widths and collapse behavior at 320, 393, 681, and 1280 CSS px, plus cart continuity across Phone, iPad, and Website at 681 and 1280 CSS px. The production build and all 11 frontend tests passed. Next, check the preview switcher during the physical-device layout rehearsal.
+
 - Fixed C2 ramen review retrieval under Q56. The screenshot's “positively reviewed” follow-up failed before the review intent recognized “reviewed” and passed after the fix. A hosted turn API replay against fresh SQLite with stubbed provider calls returned the attributed demo quote, preferred a shared diner comment when supplied, and left the cart alone. All 107 backend tests ran with the Sarvam key unset, all 11 frontend tests passed, and the production build and Compose configuration passed. Next, repeat the [ramen follow-up](evaluation.md#ai-and-voice-quality) on a phone running the updated preview to verify live recognition and playback.
 
 ## Decisions that changed or closed
