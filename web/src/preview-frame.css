@@ -1,0 +1,116 @@
+.dining-viewport { container: dining-site / inline-size; }
+
+.preview-shell {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  height: 100dvh;
+  background: #e7e9e2;
+  color: #263328;
+}
+
+.preview-sidebar {
+  box-sizing: border-box;
+  width: 58px;
+  padding: 12px 8px;
+  background: #f8f8f3;
+  border-right: 1px solid #d5dcd2;
+  z-index: 3;
+}
+
+.preview-shell[data-panel-expanded="true"] .preview-sidebar { width: 176px; }
+.preview-sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 650; }
+.preview-sidebar-header > span { margin-inline-start: 9px; }
+.preview-sidebar button {
+  display: flex;
+  min-height: 44px;
+  gap: 9px;
+  align-items: center;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.preview-sidebar .preview-toggle { flex: 0 0 40px; justify-content: center; padding: 0; }
+.preview-devices:not([hidden]) { display: grid; gap: 4px; margin-top: 13px; }
+.preview-devices button { padding-inline: 10px; text-align: left; }
+.preview-devices button:hover, .preview-toggle:hover { background: #edf0e9; }
+.preview-devices button[aria-pressed="true"] { background: #e2eddb; border-color: #d0dec8; font-weight: 650; }
+.preview-sidebar button:focus-visible, .preview-viewport:focus-visible { outline: 2px solid #52715a; outline-offset: -2px; }
+
+.preview-stage {
+  --stage-padding: clamp(8px, 2dvh, 26px);
+  --bezel: 6px;
+  --screen-height: min(852px, calc(100dvh - 2 * var(--stage-padding) - 2 * var(--bezel)));
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: var(--stage-padding);
+}
+
+.preview-device {
+  box-sizing: border-box;
+  width: min(100%, calc(393px + 2 * var(--bezel)));
+  height: calc(var(--screen-height) + 2 * var(--bezel));
+  border: var(--bezel) solid #252d2a;
+  border-radius: 32px;
+  background: var(--paper);
+  box-shadow: 0 16px 42px #26332824, 0 0 0 1px #101916;
+  overflow: hidden;
+}
+
+.preview-viewport {
+  --app-height: var(--screen-height);
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b5beb0 transparent;
+}
+
+.preview-shell[data-device="tablet"] .preview-stage { --screen-height: calc(100dvh - 2 * var(--stage-padding) - 2 * var(--bezel)); }
+.preview-shell[data-device="tablet"] .preview-device { width: min(100%, calc(834px + 2 * var(--bezel))); border-radius: 24px; }
+.preview-shell[data-device="website"] .preview-stage { --stage-padding: 0px; --bezel: 0px; --screen-height: 100dvh; }
+.preview-shell[data-device="website"] .preview-device { width: 100%; border-radius: 0; box-shadow: none; }
+
+@media (max-width: 680px) {
+  .preview-shell { position: relative; grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
+  .preview-sidebar,
+  .preview-shell[data-panel-expanded="true"] .preview-sidebar {
+    position: absolute;
+    inset: 0 auto auto 0;
+    border: 1px solid #d5dcd2;
+    border-width: 0 1px 1px 0;
+    border-radius: 0 0 12px 0;
+    padding: 2px 5px;
+    width: auto;
+  }
+  .preview-shell[data-panel-expanded="true"] .preview-sidebar {
+    width: 168px;
+    padding: 2px 8px 8px;
+    box-shadow: 0 8px 18px #26332820;
+  }
+  .preview-stage, .preview-shell[data-device="tablet"] .preview-stage, .preview-shell[data-device="website"] .preview-stage {
+    grid-row: 2;
+    --screen-height: calc(100dvh - 48px - 2 * var(--stage-padding) - 2 * var(--bezel));
+  }
+  .preview-stage { --stage-padding: 5px; --bezel: 5px; }
+  .preview-device { border-radius: 23px; }
+
+  .preview-shell[data-force-preview="false"] { display: block; }
+  .preview-shell[data-force-preview="false"] .preview-sidebar { display: none; }
+  .preview-shell[data-force-preview="false"] .preview-stage {
+    --screen-height: 100dvh;
+    --bezel: 0px;
+    display: block;
+    padding: 0;
+  }
+  .preview-shell[data-force-preview="false"] .preview-device {
+    width: 100%;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

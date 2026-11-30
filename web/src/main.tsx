@@ -3,6 +3,8 @@ import { createRoot } from 'react-dom/client'
 import { type Catalog, loadCatalog } from './catalog'
 import './styles.css'
 import { Walkthrough } from './Walkthrough'
+import { PreviewFrame } from './PreviewFrame'
+import { Button } from './components/ui/button'
 
 function App() {
   const [catalog, setCatalog] = useState<Catalog>()
@@ -27,22 +29,16 @@ function App() {
 
   if (catalog) return <Walkthrough catalog={catalog} />
 
-  return (
-    <main>
-      <h1>Chulbuly</h1>
-      {loadFailed ? (
-        <div role="alert">
-          <p>The menu couldn’t load.</p>
-          <button onClick={retry}>Try again</button>
-        </div>
-      ) : (
-        <p role="status">Loading the menu…</p>
-      )}
-    </main>
-  )
+  return <main className="catalog-status">
+    <h1>Chulbuly</h1>
+    {loadFailed ? <div role="alert">
+      <p>The menu couldn’t load.</p>
+      <Button onClick={retry}>Try again</Button>
+    </div> : <p role="status">Loading the menu…</p>}
+  </main>
 }
 
 const root = document.querySelector('#root')
 if (!root) throw new Error('Missing app root')
 
-createRoot(root).render(<StrictMode><App /></StrictMode>)
+createRoot(root).render(<StrictMode><PreviewFrame><App /></PreviewFrame></StrictMode>)

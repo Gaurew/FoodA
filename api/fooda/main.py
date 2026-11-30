@@ -1,18 +1,12 @@
 from contextlib import asynccontextmanager
 from os import environ
 from pathlib import Path
-import sqlite3
-from typing import Literal
 
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ValidationError
+from fastapi import FastAPI
 
-from .catalog import DemoCatalog, PROJECT_ROOT
-from .database import initialize_database, read_catalog
-
-
-class Health(BaseModel):
-    status: Literal["ok"] = "ok"
+from .catalog import PROJECT_ROOT
+from .database import initialize_database
+from .demo_routes import demo_routes
 
 
 def create_app(database_path: Path | None = None) -> FastAPI:
@@ -34,18 +28,7 @@ def create_app(database_path: Path | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
 
-    @app.get("/api/demo/catalog", tags=["Demo"])
-    def demo_catalog() -> DemoCatalog:
-        try:
-            return read_catalog(path)
-        except (sqlite3.DatabaseError, ValidationError) as error:
-            raise HTTPException(status_code=503, detail="The demo catalog is unavailable") from error
-
-    @app.get("/api/health", tags=["System"])
-    def health() -> Health:
-        demo_catalog()
-        return Health()
-
+    app.include_router(demo_routes(path))
     return app
 
 

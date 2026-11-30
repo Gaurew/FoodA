@@ -19,11 +19,11 @@ export function PaymentPanel({ lines, total, payment, onCash, onDemoPay, onStaff
       <p role="status">Your server is on the way. Once you’ve paid at the table, confirm below.</p>
       <button onClick={onStaffPaid}>I’ve paid with staff</button>
     </div>}
-    {payment === 'digital-pending' && <p role="status">Demo payment submitted. Waiting for staff confirmation.</p>}
+    {payment === 'digital-pending' && <p role="status">Simulated payment submitted. Waiting for staff confirmation.</p>}
     {payment === 'choose' && <div className="fooda-controls">
       <button onClick={onDemoPay}>Simulate payment</button>
       <button className="fooda-secondary" onClick={onCash}>Pay with staff</button>
     </div>}
-    <small>Demo checkout. No money is collected.</small>
+    <small>Payments are simulated.</small>
   </section>
 }

@@ -6,4 +6,5 @@ COPY api/pyproject.toml api/uv.lock ./
 RUN uv sync --locked --no-dev
 COPY api/fooda ./fooda
 COPY contracts/demo-catalog.json /app/contracts/demo-catalog.json
+COPY contracts/izipizi-catalog.json /app/contracts/izipizi-catalog.json
 CMD [".venv/bin/uvicorn", "fooda.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -1,74 +1,13 @@
 :root {
-  font-family: system-ui, sans-serif;
-  color: #241f1a;
-  background: #f6f2e9;
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: #202923;
+  --paper: #f5f6f3;
+  background: var(--paper);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
 }
 
-body {
-  margin: 0;
-}
-
-main {
-  width: min(100% - 3rem, 38rem);
-  margin: 0 auto;
-  padding: 3rem 0;
-}
-
-header {
-  margin-bottom: 3rem;
-}
-
-.brand {
-  font-weight: 700;
-  color: #4e603f;
-}
-
-h1, h2 {
-  font-family: Georgia, serif;
-}
-
-h1 {
-  font-size: clamp(2.75rem, 8vw, 4rem);
-  line-height: 1;
-  margin: 0.6rem 0;
-}
-
-h3 {
-  font-size: 1rem;
-  margin: 0;
-}
-
-.context, small {
-  color: #61584d;
-}
-
-.menu {
-  padding: 0;
-  list-style: none;
-}
-
-.menu li {
-  border-top: 1px solid #dbd1c1;
-  padding: 1.1rem 0;
-}
-
-.menu li p {
-  margin: 0.55rem 0;
-}
-
-.item-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-}
-
-button {
-  font: inherit;
-  color: #fff;
-  background: #4e603f;
-  border: 0;
-  border-radius: 0.35rem;
-  padding: 0.65rem 1rem;
-  cursor: pointer;
-}
+body { margin: 0; }
+button, input, textarea, select { font: inherit; }
+a { color: inherit; }
+.catalog-status { width: min(calc(100% - 32px), 36rem); margin: 10vh auto; }

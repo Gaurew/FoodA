@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { dishPhoto } from './DishCard'
+import { dishPhoto } from './menuPresentation'
 import { VoiceWave } from './VoiceWave'
 import { money, type SharedDishReview, type OrderReviewTarget } from './order'
 
@@ -20,7 +20,7 @@ export function DishReview({ dishes, bill, reviews, onShare, onTranscript, onDon
     <div className="fooda-review-grid" aria-label="Dishes you ordered">
       {dishes.map(({ key, orderIndex, dish }) => <button key={key} className="fooda-review-dish" aria-pressed={selected === key}
         onClick={() => setSelected(key)}>
-        <img src={dishPhoto(dish)} alt="" />
+        {dishPhoto(dish) && <img src={dishPhoto(dish)} alt="" />}
         <span>{dish.name}<small>Order {orderIndex + 1}</small>{reviews[key] && <small>Review shared</small>}</span>
       </button>)}
     </div>
