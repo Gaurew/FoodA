@@ -302,10 +302,7 @@ export function Walkthrough({ catalog }: { catalog: Catalog }) {
           onReviewCart={() => go('cart')}
           samplePrompt="What’s in the chicken ramen?"
           onDietaryConcern={(prompt, staffCheck) => { if (staffCheck || dietaryConcern.test(prompt)) dispatch({ type: 'dietary-concern' }) }}
-          onTurn={turn => {
-            recordTranscript('Craving', turn.prompt)
-            setTurns(previous => [...previous, turn])
-          }} />}
+          onTurn={turn => setTurns(previous => [...previous, turn])} />}
         {screen === 'menu' && <DiningMenu items={catalog.items} filters={menuFilters} onFilters={setMenuFilters} renderDish={dishCard} />}
         {screen === 'cart' && <CartReview lines={cartLines} hosted={hosted} request={visit.orderRequest}
           onRequest={text => dispatch({ type: 'order-request', text })}

@@ -251,21 +251,6 @@
 .craving-result { display: flex; align-items: start; gap: 4px; }
 .craving-result:has(.craving-reply:empty) { display: none; }
 .craving-reply { max-width: 65ch; overflow-wrap: anywhere; }
-.craving-transcript { border-top: 1px solid var(--line); color: var(--muted); font-size: var(--text-small); }
-.craving-transcript summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  cursor: pointer;
-}
-.craving-transcript summary::-webkit-details-marker { display: none; }
-.craving-transcript[open] svg { transform: rotate(180deg); }
-.fooda-demo .craving-transcript p { margin: 0 0 8px; overflow-wrap: anywhere; }
-.craving-exchanges { max-height: 20rem; overflow-y: auto; list-style: none; padding: 0; margin: 0; }
-.craving-exchanges li { border-bottom: 1px solid var(--line); padding: 8px 0; }
-.craving-exchanges li:last-child { border-bottom: 0; }
 
 .fooda-demo .fooda-cart-line p { margin: 2px 0 8px; }
 .fooda-demo .fooda-empty-cart { padding-block: clamp(32px, 7cqw, 64px); text-align: center; }

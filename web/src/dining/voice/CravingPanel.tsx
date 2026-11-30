@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ShoppingBag, Square, Volume2 } from 'lucide-react'
+import { ShoppingBag, Square, Volume2 } from 'lucide-react'
 import { Button } from '../../components/ui/button'
 import { answerCraving } from '../craving'
 import { transcribeRecording, voiceRequest, type CartEdit, type DraftLine, type SharedComment, type SpokenReply } from './voiceApi'
@@ -355,14 +355,5 @@ export function CravingPanel({ menu, hosted, autoListen, audioContext, turns, on
       </Button>}
     </div>
     {!!latest?.dishes.length && <div className="fooda-menu">{latest.dishes.map(renderDish)}</div>}
-    {turns.length > 0 && <details className="craving-transcript">
-      <summary>Conversation history <ChevronDown size={16} aria-hidden="true" /></summary>
-      <ol className="craving-exchanges">
-        {turns.map((turn, index) => <li key={index}>
-          <p><strong>You</strong> {turn.prompt}</p>
-          {turn.reply.text && <p><strong>Chulbuly</strong> {turn.reply.text}</p>}
-        </li>)}
-      </ol>
-    </details>}
   </section>
 }
