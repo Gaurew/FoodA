@@ -35,14 +35,17 @@ function pcmRecording(samples: Float32Array, sourceRate: number, wav = false) {
 
 const loadedProcessors = new WeakMap<AudioContext, Promise<void>>()
 
+export type PlayInterruptibly = (play: () => Promise<void>) => Promise<void>
+
 export async function listenForTurns(
   context: AudioContext,
   signal: AbortSignal,
   onListening: () => void,
-  onAudio: (audio: Blob) => Promise<void>,
+  onAudio: (audio: Blob, playInterruptibly: PlayInterruptibly) => Promise<void>,
   onInputLost: () => void,
   greeting?: Promise<void>,
   onCaption?: (text: string) => void,
+  onInterrupt?: () => void,
 ) {
   if (!context.audioWorklet || !navigator.mediaDevices?.getUserMedia) throw new Error('Microphone unavailable')
 
@@ -81,11 +84,29 @@ export async function listenForTurns(
     }
   }
 
-  function listen() {
+  let captureVersion = 0
+
+  function listen(duringPlayback = false) {
     if (signal.aborted) return
     captions = onCaption ? liveCaptions(onCaption) : undefined
-    processor?.port.postMessage(captions ? 'listen-live' : 'listen')
-    onListening()
+    captureVersion++
+    const mode = duringPlayback ? 'listen-interrupt' : 'listen'
+    processor?.port.postMessage(captions ? mode + '-live' : mode)
+    if (!duringPlayback) onListening()
+  }
+
+  const monitorPlayback: PlayInterruptibly = async play => {
+    if (signal.aborted) return
+    listen(true)
+    const version = captureVersion
+    try {
+      await play()
+    } finally {
+      if (!signal.aborted && captureVersion === version) {
+        processor?.port.postMessage('playback-ended')
+        onListening()
+      }
+    }
   }
 
   try {
@@ -95,23 +116,30 @@ export async function listenForTurns(
     for (const track of tracks) track.addEventListener('ended', onInputLost, { once: true })
     processor.port.onmessage = async event => {
       if (signal.aborted) return
+      if (event.data.interrupt) {
+        onInterrupt?.()
+        onListening()
+        return
+      }
       if (event.data.preview) {
         captions?.send(pcmRecording(event.data.preview, context.sampleRate))
         return
       }
+      const version = ++captureVersion
       captions?.close()
       try {
-        await onAudio(new Blob([pcmRecording(event.data, context.sampleRate, true)], { type: 'audio/wav' }))
+        const audio = new Blob([pcmRecording(event.data, context.sampleRate, true)], { type: 'audio/wav' })
+        await onAudio(audio, monitorPlayback)
       } catch {
         onInputLost()
       } finally {
-        listen()
+        if (captureVersion === version) listen()
       }
     }
     input.connect(processor).connect(context.destination)
     signal.addEventListener('abort', dispose, { once: true })
-    await greeting
-    listen()
+    if (greeting) await monitorPlayback(() => greeting)
+    else listen()
   } catch (error) {
     dispose()
     throw error

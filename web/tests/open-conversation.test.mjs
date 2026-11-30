@@ -20,6 +20,7 @@ function worklet() {
   const processor = new Processor()
   return {
     utterances,
+    command: data => processor.port.onmessage({ data }),
     listen: (live = false) => processor.port.onmessage({ data: live ? 'listen-live' : 'listen' }),
     feed(value, seconds) {
       const frame = new Float32Array(frameSize).fill(value)
@@ -93,4 +94,39 @@ test('captions get speech frames before the complete turn and silence sends noth
   const complete = input.utterances.at(-1)
   assert.ok(complete.length > sampleRate * 0.55)
   assert.equal(input.utterances.filter(message => !message.preview).length, 1)
+})
+
+test('speech cuts playback before endpointing and keeps the start of the new turn', () => {
+  const input = worklet()
+  input.command('listen-interrupt-live')
+  input.feed(0.018, 2)
+  input.feed(0.06, 0.06)
+  input.feed(0, 0.2)
+  assert.equal(input.utterances.length, 0)
+
+  input.feed(0.04, 0.14)
+  input.feed(0.008, 0.035)
+  input.feed(0.045, 0.15)
+  assert.equal(input.utterances[0]?.interrupt, true)
+  assert.ok(input.utterances.slice(1).every(message => message.preview))
+
+  input.command('playback-ended')
+  input.feed(0.02, 0.25)
+  input.feed(0, 1.4)
+  const complete = input.utterances.at(-1)
+  assert.equal(input.utterances.filter(message => message.interrupt).length, 1)
+  assert.ok(complete.includes(new Float32Array([0.04])[0]))
+  assert.ok(complete.includes(new Float32Array([0.02])[0]))
+})
+
+test('playback ending normally restores the standard threshold', () => {
+  const input = worklet()
+  input.command('listen-interrupt')
+  input.feed(0.018, 1)
+  assert.equal(input.utterances.length, 0)
+  input.command('playback-ended')
+  input.feed(0.018, 0.45)
+  input.feed(0, 1.4)
+  assert.equal(input.utterances.length, 1)
+  assert.ok(input.utterances[0].length >= sampleRate * 0.45)
 })

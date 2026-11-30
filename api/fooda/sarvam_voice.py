@@ -50,9 +50,10 @@ def _post(path: str, *, payload: dict | None = None, body: bytes | None = None, 
 
 
 def complete(messages: list[dict[str, str]], reply_schema: dict) -> str:
+    effort = environ.get("FOODA_SARVAM_REASONING_EFFORT", "medium").strip().lower()
     data = _post("/v2/chat/completions", payload={
         "model": environ.get("FOODA_SARVAM_LLM_MODEL", "sarvam-105b"),
-        "messages": messages, "max_tokens": 600, "temperature": 0.1, "reasoning_effort": None,
+        "messages": messages, "max_tokens": 2048, "temperature": 0.1, "reasoning_effort": effort or "medium",
         "response_format": {"type": "json_schema", "json_schema": {
             "name": "diner_reply", "strict": True, "schema": reply_schema,
         }},

@@ -48,14 +48,27 @@ SHORT_OPENINGS = {
 }
 
 
+MARWARI = re.compile(
+    r"(?<![\w\u0900-\u0963])(?:म्हाने|म्हार[ोीे]|थाने|थार[ोीे]|कांई|काई|कितर[ोाीे]|कोनी|घण[ोाीे]|"
+    r"mhane|mhaane|mharo|thane|tharo|kaai|kitar[oaie]|koni|ghano)(?![\w\u0900-\u0963])",
+    re.IGNORECASE,
+)
+
+
+def is_short_opening(text: str) -> bool:
+    return text.strip().casefold().strip("!?.।, ").strip() in SHORT_OPENINGS
+
+
 def detect_opening_language(text: str, reported_language: str = "") -> str | None:
     """Use the first meaningful turn. A greeting alone leaves the language open."""
     normalized = text.strip()
     letters = [char for char in normalized if char.isalpha()]
-    if not letters or normalized.casefold().rstrip("!?.।").strip() in SHORT_OPENINGS:
+    if not letters or is_short_opening(normalized):
         return None
 
     reported = reported_language.casefold().split("-", 1)[0]
+    if reported in {"raj", "mwr", "rajasthani", "marwari"} or (reported in {"", "hi", "en", "unknown"} and MARWARI.search(normalized)):
+        return "rajasthani"
     if reported == "or":
         reported = "od"
     scripts = {unicodedata.name(char, "").split(" ", 1)[0] for char in letters}

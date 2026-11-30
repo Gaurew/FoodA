@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 from fooda.catalog import load_fixture
 from fooda.diner_voice import DinerTurn, Exchange, answer, greeting, with_audio
+from fooda.sarvam_voice import complete
 
 
 def model_response(text, dishes=(), language="en-IN"):
@@ -93,6 +94,68 @@ class DinerVoiceTests(unittest.TestCase):
         with patch("fooda.diner_voice.complete", return_value=model):
             reply = answer(self.izipizi, DinerTurn(text="Sukuna में क्या है?", language="en-IN"))
         self.assertEqual(reply.language, "hinglish")
+
+    def test_marwari_question_has_price_evidence_and_generic_reply_requests_clarification(self):
+        with patch("fooda.diner_voice.complete", return_value=model_response("Ye try kro.", language="hi-IN")) as model:
+            reply = answer(self.izipizi, DinerTurn(text="Sukuna कितरा रो है?", reported_language="hi-IN"))
+        instructions = model.call_args.args[0][0]["content"]
+        self.assertIn("Rajasthani (Marwari)", instructions)
+        self.assertIn('"price_rupees":"745.00"', instructions)
+        self.assertEqual(reply.language, "rajasthani")
+        self.assertIn("फेर", reply.text)
+        self.assertFalse(reply.dish_ids or reply.edits)
+
+    def test_followup_keeps_opening_language(self):
+        with patch("fooda.diner_voice.complete", return_value=model_response("Sukuna रो दाम 745 रुपया है.", language="rajasthani")) as model:
+            reply = answer(self.izipizi, DinerTurn(
+                text="How much?", reported_language="en-IN", language="rajasthani",
+                history=[Exchange(prompt="Sukuna में कांई है?", text="Sukuna में avocado tempura है।")],
+            ))
+        self.assertIn("Reply in Rajasthani (Marwari)", model.call_args.args[0][0]["content"])
+        self.assertEqual(reply.language, "rajasthani")
+
+    def test_hosted_completion_has_a_reasoning_budget(self):
+        with patch.dict("os.environ", clear=True), patch("fooda.sarvam_voice._post") as post:
+            post.return_value = {"choices": [{"message": {"content": "{}"}}]}
+            complete([], {})
+        payload = post.call_args.kwargs["payload"]
+        self.assertEqual(payload["model"], "sarvam-105b")
+        self.assertEqual(payload["reasoning_effort"], "medium")
+        self.assertGreaterEqual(payload["max_tokens"], 2048)
+
+    def test_marwari_draft_readback_keeps_language_during_short_corrections(self):
+        turn = DinerTurn(
+            text="Two Sukuna", language="rajasthani",
+            history=[Exchange(prompt="Sukuna में कांई है?", text="Sukuna में avocado tempura है।")],
+        )
+        with patch("fooda.diner_voice.complete") as model:
+            reply = answer(self.izipizi, turn)
+        model.assert_not_called()
+        self.assertEqual(reply.language, "rajasthani")
+        self.assertEqual(reply.draft[0].quantity, 2)
+        self.assertIn("सा", reply.text)
+        self.assertFalse(reply.edits)
+
+    def test_detected_gujarati_carries_through_to_draft_readback(self):
+        with patch("fooda.diner_voice.complete", side_effect=[
+            model_response("Sukuna માં avocado tempura છે.", ["Sukuna"], "gu-IN"),
+            json.dumps({"text": "બરાબર, {choices}."}),
+        ]) as model:
+            first = answer(self.izipizi, DinerTurn(text="Sukuna માં શું છે?"))
+            reply = answer(self.izipizi, DinerTurn(
+                text="Two Sukuna", language=first.language,
+                history=[Exchange(prompt="Sukuna માં શું છે?", text=first.text)],
+            ))
+        self.assertEqual(reply.language, "gu-IN")
+        self.assertEqual(reply.text, "બરાબર, 2 Sukuna.")
+        self.assertIn("Gujarati", model.call_args.args[0][0]["content"])
+        self.assertEqual(reply.draft[0].quantity, 2)
+        self.assertFalse(reply.edits)
+
+    def test_greeting_alone_does_not_pick_a_language(self):
+        with patch("fooda.diner_voice.complete") as model:
+            self.assertFalse(answer(self.izipizi, DinerTurn(text="राम राम सा।")).text)
+        model.assert_not_called()
 
     def test_choices_and_corrections_reach_cart_only_on_explicit_finalization(self):
         staged = answer(self.juniper, DinerTurn(text="Two chicken ramen, one mild."))

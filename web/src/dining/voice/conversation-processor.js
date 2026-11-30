@@ -4,8 +4,13 @@ class ConversationProcessor extends AudioWorkletProcessor {
     super()
     this.listening = false
     this.port.onmessage = event => {
-      if (event.data !== 'listen' && event.data !== 'listen-live') return
-      this.preview = event.data === 'listen-live'
+      if (event.data === 'playback-ended') {
+        this.interruptible = false
+        return
+      }
+      if (!['listen', 'listen-live', 'listen-interrupt', 'listen-interrupt-live'].includes(event.data)) return
+      this.interruptible = event.data.startsWith('listen-interrupt')
+      this.preview = event.data.endsWith('-live')
       this.previewIndex = 0
       this.frames = []
       this.length = 0
@@ -21,7 +26,7 @@ class ConversationProcessor extends AudioWorkletProcessor {
 
     let power = 0
     for (const sample of samples) power += sample * sample
-    const audible = Math.sqrt(power / samples.length) >= 0.012
+    const audible = Math.sqrt(power / samples.length) >= (this.interruptible ? 0.025 : 0.012)
 
     this.frames.push(samples.slice())
     this.length += samples.length
@@ -32,6 +37,17 @@ class ConversationProcessor extends AudioWorkletProcessor {
       this.quiet += samples.length
     } else if (this.length > sampleRate * 0.25) {
       this.length -= this.frames.shift().length
+    }
+
+    if (this.interruptible) {
+      if (this.quiet >= sampleRate * 0.08) {
+        this.voiced = 0
+        this.quiet = 0
+        while (this.length > sampleRate * 0.25) this.length -= this.frames.shift().length
+      }
+      if (this.voiced < sampleRate * 0.24) return true
+      this.interruptible = false
+      this.port.postMessage({ interrupt: true })
     }
 
     const pause = this.quiet >= sampleRate * 1.3

@@ -7,7 +7,7 @@ import { dinerGreeting, transcribeRecording, voiceRequest, type CartEdit, type D
 import type { Dish } from '../menuPresentation'
 import { VoiceWave } from '../VoiceWave'
 import { interpretOrderRequest } from '../cart/orderRequest'
-import { listenForTurns } from './voiceCapture'
+import { listenForTurns, type PlayInterruptibly } from './voiceCapture'
 
 export type CravingTurn = {
   prompt: string
@@ -116,12 +116,13 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
   }, [hosted])
 
   async function playGreeting(signal: AbortSignal) {
+    const version = soundVersion.current
     try {
       const reply = await voiceRequest<SpokenReply>('greeting', { catalog: selectedCatalog }, signal)
       if (signal.aborted) return
       onWelcomePlayed()
       setClip(reply.audio)
-      if (reply.audio) await play(reply.audio)
+      if (reply.audio && version === soundVersion.current) await play(reply.audio)
     } catch {
       if (!signal.aborted) onWelcomePlayed()
     }
@@ -159,7 +160,7 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
         audioContext,
         controller.signal,
         () => setState('listening'),
-        audio => handleUtterance.current(audio, controller.signal),
+        (audio, playInterruptibly) => handleUtterance.current(audio, controller.signal, playInterruptibly),
         () => {
           if (controller.signal.aborted) return
           stopConversation()
@@ -168,6 +169,7 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
         },
         greeting,
         setCaption,
+        stopPlayback,
       )
     } catch {
       await greeting
@@ -178,7 +180,7 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
     }
   }
 
-  async function receiveUtterance(audio: Blob, signal: AbortSignal) {
+  async function receiveUtterance(audio: Blob, signal: AbortSignal, playInterruptibly: PlayInterruptibly) {
     setNotice('')
     setState('transcribing')
     try {
@@ -193,7 +195,7 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
       }
       setHeard(text)
       setState('replying')
-      await requestReply(text, signal, result.language, requestId)
+      await requestReply(text, signal, result.language, requestId, playInterruptibly)
     } catch {
       if (!signal.aborted) {
         setCaption('')
@@ -239,7 +241,7 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
     }
   }
 
-  async function requestReply(value: string, signal: AbortSignal, language = '', requestId?: string) {
+  async function requestReply(value: string, signal: AbortSignal, language = '', requestId?: string, playInterruptibly?: PlayInterruptibly) {
     const spoken = Boolean(requestId)
     if (awaitingRequest.current) {
       const request = interpretOrderRequest(value)
@@ -283,8 +285,13 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
       setIntent('')
       if (result.audio && (!result.edits.length || added)) {
         setClip(result.audio)
-        if (spoken) setState('speaking')
-        await play(result.audio)
+        const audio = result.audio
+        if (playInterruptibly) {
+          setState('speaking')
+          await playInterruptibly(() => play(audio))
+        } else {
+          await play(audio)
+        }
       } else if (!result.audio) {
         setNotice('The spoken reply is unavailable. You can read it below.')
       }
@@ -301,12 +308,12 @@ export function CravingPanel({ menu, restaurant, hosted, audioContext, turns, on
     : demoActive ? 'Finish sample voice turn' : 'Start sample voice turn'
   const status = hosted ? {
     idle: typedPending ? 'Chulbuly is replying…' : 'Tap to start a conversation',
-    greeting: 'Chulbuly is saying hello…',
+    greeting: 'Chulbuly is saying hello… Speak to interrupt.',
     starting: 'Opening the microphone…',
     listening: 'Listening… Tap the mic to stop.',
     transcribing: 'Transcribing…',
     replying: 'Chulbuly is replying…',
-    speaking: 'Chulbuly is speaking…',
+    speaking: 'Chulbuly is speaking… Speak to interrupt.',
   }[state] : demoActive ? 'Tap again to load an editable example' : 'Tap to try a sample voice turn'
 
   return <section className="dining-craving" aria-labelledby="craving-title">
