@@ -9,7 +9,7 @@ from livekit.plugins import sarvam
 
 from fooda.catalog import load_fixture
 from fooda.voice_menu import select_voice_menu, voice_menu_json
-from fooda.voice_smoke import create_agent, entrypoint
+from fooda.voice_smoke import create_agent, create_session, entrypoint
 
 
 class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
@@ -267,8 +267,46 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
             catalog, items, conflicts, include_prices=False, include_demo_feedback=True,
         ))
         self.assertEqual([note["dish"] for note in data["demo_feedback"]], ["Tori Paitan Ramen"])
+        note, = data["demo_feedback"]
+        self.assertEqual((note["would_recommend"], note["responses"]), (38, 42))
         self.assertNotIn("price_rupees", json.dumps(data))
-        self.assertIn("price_rupees", voice_menu_json(catalog, items, conflicts))
+        plain = json.loads(voice_menu_json(catalog, items, conflicts))
+        self.assertIn("price_rupees", plain["matching_items"][0])
+        self.assertNotIn("demo_feedback", plain)
+
+    async def test_review_follow_up_gets_counts_for_the_matching_dish(self):
+        chat = llm.ChatContext.empty()
+        chat.add_message(role="user", content="What is Soba Noodles Soup?")
+        chat.add_message(role="assistant", content="It's soba in a miso oat milk broth.")
+        chat.add_message(role="user", content="और लोग क्या बोल रहे हैं कि लोगों ने कुछ try किया हो?")
+        with patch.dict(os.environ, {"FOODA_CATALOG": "izipizi", "FOODA_VOICE_LANGUAGE": "hinglish"}):
+            agent = create_agent()
+
+            async def suggest(_agent, model_context, *_args):
+                facts = json.loads(model_context.items[-1].text_content.split("Menu facts: ")[1])
+                note, = facts["demo_feedback"]
+                self.assertEqual((note["dish"], note["would_recommend"], note["responses"]),
+                                 ("Soba Noodles Soup", 30, 34))
+                yield "34 में से 30 ने इसे recommend किया।"
+
+            with patch.object(Agent.default, "llm_node", side_effect=suggest):
+                self.assertEqual([part async for part in agent.llm_node(chat, agent.tools, None)],
+                                 ["34 में से 30 ने इसे recommend किया।"])
+
+    def test_turn_end_and_playback_interruption_use_separate_thresholds(self):
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch("fooda.voice_smoke.AgentSession") as session,
+            patch("fooda.voice_smoke.silero.VAD.load"),
+            patch("fooda.voice_smoke.sarvam.STT"),
+            patch("fooda.voice_smoke.sarvam.LLM"),
+            patch("fooda.voice_smoke.sarvam.TTS"),
+        ):
+            create_session()
+        handling = session.call_args.kwargs["turn_handling"]
+        self.assertEqual(handling["endpointing"]["min_delay"], 0.9)
+        self.assertEqual(handling["interruption"]["min_words"], 1)
+        self.assertTrue(handling["interruption"]["resume_false_interruption"])
 
     async def test_quantity_without_dish_asks_which_dish(self):
         for phrase in ("म्हाने दो कटोरा।", "बहाने दो। कटोरा।", "I'd like two bowls"):
@@ -338,14 +376,15 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("staff", reply)
         self.assertEqual(calls, 0)
 
-    async def test_auto_session_does_not_speak_before_it_picks_a_voice(self):
+    async def test_auto_session_opens_with_a_hinglish_restaurant_greeting(self):
         session = Mock(start=AsyncMock())
         with (
             patch.dict(os.environ, {"FOODA_VOICE_LANGUAGE": "auto"}),
             patch("fooda.voice_smoke.create_session", return_value=session),
         ):
             await entrypoint(SimpleNamespace(room=None))
-        session.say.assert_not_called()
+        session.say.assert_called_once()
+        self.assertIn("welcome", session.say.call_args.args[0])
 
     async def test_auto_greeting_does_not_trigger_a_fallback_voice(self):
         for greeting in ("Hi!", "राम राम सा।"):
@@ -382,4 +421,4 @@ class VoiceTurnTests(unittest.IsolatedAsyncioTestCase):
             agent.select_language("Actually, make it three.", "en-IN")
 
         self.assertEqual(agent.language, "hinglish")
-        tts.update_options.assert_called_once_with(target_language_code="hi-IN", speaker="shubh_enhi_ads")
+        tts.update_options.assert_called_once_with(target_language_code="hi-IN", speaker="simran_enhi_customer")

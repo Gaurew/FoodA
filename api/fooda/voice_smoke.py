@@ -9,12 +9,13 @@ from livekit.agents.voice.events import UserInputTranscribedEvent
 from livekit.plugins import sarvam, silero
 
 from .catalog import DemoCatalog, load_fixture
-from .voice_languages import DEFAULT_LANGUAGE, VOICE_CATALOG, detect_opening_language
+from .diner_voice import greeting as diner_greeting
+from .voice_languages import MENU_KEYTERMS, VOICE_CATALOG, detect_opening_language, speaker_for
 from .voice_menu import NO_SPINACH, avoids_fish, select_voice_menu, spinach_caveat, suggest_with_fish_caveat, voice_menu_json
 from .voice_menu_names import resolve_menu_names
 from .voice_prompt import VOICE_EXAMPLES, VOICE_PROMPT
 from .voice_turns import (
-    ADD_NAMED_DISH, ALLERGY, CHICKEN_PREFERENCE, CHOOSE_DISH_QUESTIONS, FEEDBACK_QUESTION,
+    ADD_NAMED_DISH, ALLERGY, CHICKEN_PREFERENCE, CHOOSE_DISH_QUESTIONS, FEEDBACK_FOLLOWUP, FEEDBACK_QUESTION,
     FINALIZE_REQUEST, NO_CHICKEN, PRICE_QUESTION, QUANTITY_ONLY, RECOMMENDATION, SALES_PROMPT,
     SELECTION_REQUEST, SOUP_CRAVING, STAFF_FOR_ALLERGY, STAFF_TO_ORDER, STOP_REPEATING,
     STOP_REPEATING_REPLY, THINKING_FILLER, WAIT_REQUEST,
@@ -48,11 +49,6 @@ def configured_language() -> str | None:
     return language
 
 
-def speaker_for(language: str, model: str) -> str:
-    override = environ.get("FOODA_SARVAM_TTS_SPEAKER", "").strip()
-    return override or ("shubh" if model == "bulbul:v3" else VOICE_CATALOG[language].speaker)
-
-
 async def without_sales_prompts(chunks):
     pending = ""
     async for chunk in chunks:
@@ -77,11 +73,10 @@ def create_session() -> AgentSession:
     stt_model = environ.get("FOODA_SARVAM_STT_MODEL", "saaras:v4")
     tts_model = environ.get("FOODA_SARVAM_TTS_MODEL", "bulbul:v4-flash")
     preferred_language = configured_language()
-    language = preferred_language or DEFAULT_LANGUAGE
+    language = preferred_language or "hinglish"
     profile = VOICE_CATALOG[language]
-    pause = float(environ.get("FOODA_VOICE_PAUSE_SECONDS", "2.0"))
+    pause = float(environ.get("FOODA_VOICE_PAUSE_SECONDS", "0.9"))
     interruption = float(environ.get("FOODA_VOICE_INTERRUPT_SECONDS", "0.30"))
-    menu_terms = ["dim sum", "bao", "ramen", "udon", "Tom Yum", "edamame", "soju", "whisky"]
 
     return AgentSession(
         max_tool_steps=1,
@@ -91,7 +86,7 @@ def create_session() -> AgentSession:
             "endpointing": {"min_delay": pause, "max_delay": max(2.5, pause)},
             "interruption": {
                 "enabled": True, "mode": "vad", "min_duration": interruption,
-                "min_words": 0, "resume_false_interruption": True,
+                "min_words": 1, "resume_false_interruption": True,
             },
             "preemptive_generation": {"enabled": False},
         },
@@ -99,7 +94,7 @@ def create_session() -> AgentSession:
             model=stt_model,
             language=(profile.stt_language or language) if preferred_language else "unknown",
             mode="codemix",
-            keyterms=menu_terms if stt_model == "saaras:v4" else None,
+            keyterms=MENU_KEYTERMS if stt_model == "saaras:v4" else None,
         ),
         llm=sarvam.LLM(
             model=environ.get("FOODA_SARVAM_LLM_MODEL", "sarvam-105b"),
@@ -163,7 +158,7 @@ class FoodAVoiceAgent(Agent):
             return
 
         self.language = detect_opening_language(text, reported)
-        if self.language is None or self.language == DEFAULT_LANGUAGE:
+        if self.language is None:
             return
 
         tts = self.session.tts
@@ -237,6 +232,10 @@ class FoodAVoiceAgent(Agent):
              if isinstance(item, llm.ChatMessage) and item.role == "assistant"),
             "",
         )
+        if not name_matches and FEEDBACK_FOLLOWUP.fullmatch(normalized):
+            name_matches = resolve_menu_names(catalog, previous_reply, allow_fuzzy=False)
+            if not name_matches and len(user_turns) > 1:
+                name_matches = resolve_menu_names(catalog, user_turns[-2])
         items, conflicts = select_voice_menu(catalog, user_turns, previous_reply, name_matches=name_matches)
         if items and NO_SPINACH.search(normalized):
             reply = spinach_caveat(items[0], language)
@@ -305,7 +304,7 @@ class FoodAVoiceAgent(Agent):
         # stream only after its first text arrives and the voice is configured.
         remaining = aiter(text)
         first = await anext(remaining, None)
-        if first is None or self.language is None:
+        if first is None:
             return
 
         async def reply():
@@ -323,15 +322,17 @@ def create_agent() -> Agent:
 
 @server.rtc_session()
 async def entrypoint(ctx: JobContext) -> None:
-    print(f"FoodA menu: {load_voice_catalog().restaurant.name}", flush=True)
+    catalog = load_voice_catalog()
+    print(f"FoodA menu: {catalog.restaurant.name}", flush=True)
+    if catalog.restaurant.id == "izipizi_street_kalyani_nagar" or catalog.sample_feedback:
+        print("Terminal rehearsal: any review notes and counts in this session are synthetic.", flush=True)
     session = create_session()
     agent = create_agent()
     await session.start(agent=agent, room=ctx.room)
-    greeting = GREETINGS.get(agent.language)
-    if greeting:
-        session.say(greeting)
-    else:
-        print("FoodA AI is ready. Ask about the menu whenever you're ready.", flush=True)
+    if agent.language is None:
+        session.say(diner_greeting(catalog.restaurant.name))
+    elif agent.language in GREETINGS:
+        session.say(f"{catalog.restaurant.name}. {GREETINGS[agent.language]}")
 
 
 if __name__ == "__main__":

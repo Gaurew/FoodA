@@ -10,11 +10,11 @@ from .voice_turns import CHICKEN_INGREDIENT, RECOMMENDATION, avoids_chicken, nor
 
 MENU_MATCH_LIMIT = 6
 IZIPIZI_DEMO_FEEDBACK = {
-    "salads_bali_bowl": "I liked the mix of textures. It felt like a lighter option.",
-    "cold_plates_silken_tofu_carpaccio": "I liked how soft the tofu was.",
-    "dim_sum_and_bao_crystal_vegetable_dimsum": "I liked the little bites of sweet corn in the filling.",
-    "soup_noodles_soba_noodles_soup": "The broth tasted creamy but felt light to me.",
-    "soup_noodles_tori_paitan_ramen": "The broth felt rich and comforting.",
+    "salads_bali_bowl": (24, 21, "A lighter bowl with a mix of textures."),
+    "cold_plates_silken_tofu_carpaccio": (18, 15, "The tofu was especially soft."),
+    "dim_sum_and_bao_crystal_vegetable_dimsum": (32, 29, "The sweet corn stood out."),
+    "soup_noodles_soba_noodles_soup": (34, 30, "The broth was creamy and felt light."),
+    "soup_noodles_tori_paitan_ramen": (42, 38, "The broth was rich and comforting."),
 }
 MENU_WORD = re.compile(r"[a-z0-9]+")
 MENU_SYNONYMS = {
@@ -213,12 +213,20 @@ def voice_menu_json(
     feedback = []
     if include_demo_feedback:
         examples = {review.item_id: review.text for review in catalog.sample_feedback}
-        if catalog.restaurant.id == "izipizi_street_kalyani_nagar":
-            examples.update(IZIPIZI_DEMO_FEEDBACK)
-        feedback = [
-            {"dish": item.name, "kind": "seeded_feedback", "text": examples[item.id]}
-            for item in items if item.id in examples and item.available is not False
-        ][:2]
+        summaries = IZIPIZI_DEMO_FEEDBACK if catalog.restaurant.id == "izipizi_street_kalyani_nagar" else {}
+        for item in items:
+            if item.available is False:
+                continue
+            if item.id in summaries:
+                responses, would_recommend, note = summaries[item.id]
+                feedback.append({
+                    "dish": item.name, "kind": "seeded_feedback", "text": note,
+                    "responses": responses, "would_recommend": would_recommend,
+                })
+            elif item.id in examples:
+                feedback.append({"dish": item.name, "kind": "seeded_feedback", "text": examples[item.id]})
+            if len(feedback) == 2:
+                break
 
     return json.dumps(
         {

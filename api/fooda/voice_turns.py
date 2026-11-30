@@ -65,7 +65,14 @@ PRICE_QUESTION = re.compile(
     r"\b(?:prices?|costs?|how much|under (?:rs|₹)?\s*\d|budget|kitn[aei] k[aei]|daam)\b|"
     r"₹|कीमत|दाम|कितन[ेाी] (?:का|की|के|रुपये|पैसे|है)|कितना पड़"
 )
-FEEDBACK_QUESTION = re.compile(r"\b(?:reviews?|feedback|popular|popularity|most liked)\b|लोगों को|रिव्यू")
+FEEDBACK_QUESTION = re.compile(
+    r"\b(?:reviews?|feedback|popular|popularity|most liked|highest rated|what (?:do )?people)\b|"
+    r"लोगों (?:को|ने)|लोग क्या|रिव्यू"
+)
+FEEDBACK_FOLLOWUP = re.compile(
+    r"(?:और )?लोग क्या (?:बोल|कह) रहे हैं(?: कि .+)?|"
+    r"(?:and )?what (?:do|did) people (?:say|think)(?: about (?:it|that))?"
+)
 SELECTION_REQUEST = re.compile(
     r"\b(?:i(?:'ll| will) (?:have|take|order)|i(?:'d| would) like to order|let's (?:get|order|take)|"
     r"(?:please )?add|order karna hai)\b|(?:ले लेते हैं|कर लेते हैं|चाहिए|ऑर्डर करना है|ये दे दो)"
