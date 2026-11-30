@@ -566,6 +566,25 @@ class DinerVoiceTests(unittest.TestCase):
                     review = next(review for review in self.izipizi.sample_feedback if review.item_id == item_id)
                     self.assertIn(review.text, reply.text)
 
+    def test_spoken_ramen_review_followup_quotes_available_demo_review(self):
+        ramen = "soup_noodles_tori_paitan_ramen"
+        turn = DinerTurn(
+            text="Are there any ramen's that were reviewed and were positively reviewed that I can also eat?",
+            history=[Exchange(
+                prompt="Please recommend me some ramen. I want to add that.",
+                text="The Tori Paitan Ramen would fit.",
+                dish_ids=[ramen],
+            )],
+        )
+        with patch("fooda.diner_voice.complete", return_value=model_response(
+            "I don't have any review details to share, sorry — but Tori Paitan Ramen is on our menu.",
+        )):
+            reply = answer(self.izipizi, turn)
+        self.assertEqual(reply.dish_ids, [ramen])
+        self.assertIn("The broth was rich and comforting.", reply.text)
+        self.assertIn("demo review", reply.text.lower())
+        self.assertFalse(reply.edits)
+
     def test_drink_review_question_uses_available_demo_review(self):
         with patch("fooda.diner_voice.complete", return_value=model_response("No reviews were provided.")):
             reply = answer(self.izipizi, DinerTurn(text="What are the reviews for Yuzu Matcha Fizz and Choya Fizz?"))

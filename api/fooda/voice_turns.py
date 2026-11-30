@@ -71,7 +71,7 @@ PRICE_QUESTION = re.compile(
     r"₹|कीमत|दाम|कितन[ेाी] (?:का|की|के|रुपये|पैसे|है)|कितना पड़|कितर[ोाीे] (?:रो|री|रा)|\bkitar[oaie] (?:ro|ri|ra)\b"
 )
 FEEDBACK_QUESTION = re.compile(
-    r"\b(?:reviews?|feedback|popular|popularity|most liked|highest rated|"
+    r"\b(?:reviews?|reviewed|feedback|popular|popularity|most liked|highest rated|"
     r"what (?:(?:do|did) )?people (?:say|think|recommend|like)|people's recommendations?)\b|"
     r"लोगों (?:को|ने)|लोग क्या|रिव्यू"
 )
