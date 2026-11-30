@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from .catalog import PROJECT_ROOT
 from .database import initialize_database
 from .demo_routes import demo_routes
+from .voice_credentials import VoiceCredentials, VoiceCredentialsMiddleware
 
 
 def create_app(database_path: Path | None = None) -> FastAPI:
@@ -28,7 +29,9 @@ def create_app(database_path: Path | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
 
-    app.include_router(demo_routes(path))
+    credentials = VoiceCredentials()
+    app.add_middleware(VoiceCredentialsMiddleware, credentials=credentials)
+    app.include_router(demo_routes(path, credentials))
     return app
 
 

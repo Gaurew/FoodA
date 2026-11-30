@@ -26,26 +26,15 @@ import './dining-experience.css'
 
 type VisitHistoryEntry = { diningScreen: Screen; visitKey: number; previousDiningScreen?: Screen }
 
-export function Walkthrough({ catalog }: { catalog: Catalog }) {
+export function Walkthrough({ catalog, hosted }: { catalog: Catalog; hosted: boolean }) {
   const [screen, setScreen] = useState<Screen>('welcome')
   const [autoListen, setAutoListen] = useState(false)
-  const [hosted, setHosted] = useState(false)
   const [welcomePlayed, setWelcomePlayed] = useState(false)
   const audioContext = useRef<AudioContext | null>(null)
   const root = useRef<HTMLElement>(null)
   const guestScreen = useRef<HTMLDivElement>(null)
   const visitHistoryKey = useRef(performance.timeOrigin)
   const goingBack = useRef(false)
-
-  useEffect(() => {
-    if (useMockCatalog) return
-    const controller = new AbortController()
-    void fetch('/api/demo/voice', { signal: controller.signal })
-      .then(response => response.ok ? response.json() : null)
-      .then(status => { if (!controller.signal.aborted) setHosted(status?.enabled === true) })
-      .catch(() => undefined)
-    return () => controller.abort()
-  }, [])
 
   function scrollToTop() {
     const preview = root.current?.closest('.preview-viewport')

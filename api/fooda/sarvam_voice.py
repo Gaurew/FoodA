@@ -15,6 +15,9 @@ from websockets.exceptions import WebSocketException
 from .voice_languages import MENU_KEYTERMS, VOICE_CATALOG, speaker_for
 
 
+from .voice_credentials import browser_key
+
+
 class ProviderError(Exception):
     pass
 
@@ -23,7 +26,7 @@ AUDIO_TYPES = {"audio/webm": "webm", "audio/mp4": "m4a", "audio/ogg": "ogg", "au
 
 
 def _subscription_key() -> str:
-    return environ.get("SARVAM_API_KEY", "").strip()
+    return browser_key.get() or environ.get("SARVAM_API_KEY", "").strip()
 
 
 def provider_enabled() -> bool:

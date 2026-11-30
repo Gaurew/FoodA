@@ -1,13 +1,15 @@
 """HTTP adapters for the catalog and hosted dining walkthrough."""
 
+import json
 import logging
 from pathlib import Path
 import sqlite3
 from time import perf_counter
 from typing import Literal
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic import BaseModel, ValidationError
 from starlette.concurrency import run_in_threadpool
 
@@ -15,6 +17,9 @@ from . import diner_voice, review_voice, sarvam_voice
 from .catalog import CatalogName, DemoCatalog
 from .database import read_catalog
 from .voice_captions import voice_captions
+
+
+from .voice_credentials import COOKIE, SESSION_SECONDS, VoiceCredentials, browser_key
 
 
 voice_logger = logging.getLogger("uvicorn.error")
@@ -40,7 +45,7 @@ class Health(BaseModel):
     status: Literal["ok"] = "ok"
 
 
-def demo_routes(path: Path) -> APIRouter:
+def demo_routes(path: Path, credentials: VoiceCredentials) -> APIRouter:
     router = APIRouter()
     router.add_api_websocket_route("/api/demo/voice/captions", voice_captions)
 
@@ -62,6 +67,43 @@ def demo_routes(path: Path) -> APIRouter:
     @router.get("/api/demo/voice", tags=["Demo voice"])
     def voice_status():
         return {"enabled": sarvam_voice.provider_enabled()}
+
+    @router.get("/api/demo/voice/key", tags=["Demo voice"])
+    def voice_key(response: Response):
+        response.headers["Cache-Control"] = "no-store"
+        return {"connected": bool(browser_key.get())}
+
+    def require_same_origin(request: Request) -> None:
+        origin = urlsplit(request.headers.get("origin", ""))
+        if origin.scheme not in {"http", "https"} or origin.netloc != request.headers.get("host"):
+            raise HTTPException(status_code=403, detail="Open the preview to manage your key.")
+
+    @router.post("/api/demo/voice/key", tags=["Demo voice"], status_code=204)
+    async def save_voice_key(request: Request, response: Response):
+        require_same_origin(request)
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 2048:
+                raise HTTPException(status_code=413, detail="Key request is too large.")
+            body.extend(chunk)
+        try:
+            key = json.loads(body).get("key", "").strip()
+        except (ValueError, AttributeError):
+            raise HTTPException(status_code=400, detail="Enter a Sarvam API key.") from None
+        if not 8 <= len(key) <= 512 or any(not 33 <= ord(character) <= 126 for character in key):
+            raise HTTPException(status_code=400, detail="Enter a valid Sarvam API key format.")
+        token = credentials.set(request.cookies.get(COOKIE, ""), key)
+        response.headers["Cache-Control"] = "no-store"
+        response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict",
+                            secure=urlsplit(request.headers["origin"]).scheme == "https",
+                            path="/api/demo/voice")
+
+    @router.delete("/api/demo/voice/key", tags=["Demo voice"], status_code=204)
+    def remove_voice_key(request: Request, response: Response):
+        require_same_origin(request)
+        credentials.remove(request.cookies.get(COOKIE, ""))
+        response.delete_cookie(COOKIE, path="/api/demo/voice")
+        response.headers["Cache-Control"] = "no-store"
 
     def require_voice() -> None:
         if not sarvam_voice.provider_enabled():
